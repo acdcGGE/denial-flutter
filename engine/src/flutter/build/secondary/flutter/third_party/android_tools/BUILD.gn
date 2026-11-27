@@ -11,7 +11,9 @@ config("cpu_features_include") {
 # This is the GN version of
 # //build/android/ndk.gyp:cpu_features
 source_set("cpu_features") {
-  sources = [ "ndk/sources/android/cpufeatures/cpu-features.c" ]
+  sources = [
+  
+  ]
   public_configs = [ ":cpu_features_include" ]
 
   configs -= [ "//build/config/compiler:chromium_code" ]

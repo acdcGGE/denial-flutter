@@ -163,6 +163,8 @@ def get_host_cpu():
     return 'x64'
   if machine in ['i686', 'i386', 'x86']:
     return 'x86'
+  if machine in ['loongarch64', 'loong64']:
+    return 'loong64'
   raise Exception('Unknown CPU architecture: %s' % machine)
 
 
@@ -983,7 +985,8 @@ def parse_args(args):
   parser.add_argument('--web', action='store_true', default=False)
   parser.add_argument('--windows', dest='target_os', action='store_const', const='win')
 
-  parser.add_argument('--linux-cpu', type=str, choices=['x64', 'x86', 'arm64', 'arm'])
+  parser.add_argument(
+      '--linux-cpu', type=str, choices=['x64', 'x86', 'arm64', 'arm', 'loong64'])
   parser.add_argument('--fuchsia-cpu', type=str, choices=['x64', 'arm64'], default='x64')
   parser.add_argument('--windows-cpu', type=str, choices=['x64', 'arm64', 'x86'], default='x64')
   parser.add_argument('--simulator-cpu', type=str, choices=['x64', 'arm64'], default='x64')

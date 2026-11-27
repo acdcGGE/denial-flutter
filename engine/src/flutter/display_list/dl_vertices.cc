@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstring>
 #include "flutter/display_list/dl_vertices.h"
 
 #include "flutter/display_list/utils/dl_accumulation_rect.h"

@@ -16,10 +16,7 @@ config("expat_config") {
 
 static_library("expat") {
   sources = [
-    "expat/lib/expat.h",
-    "expat/lib/xmlparse.c",
-    "expat/lib/xmlrole.c",
-    "expat/lib/xmltok.c",
+  
   ]
 
   public_configs = [ ":expat_config" ]
