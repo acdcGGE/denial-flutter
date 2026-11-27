@@ -1,0 +1,16 @@
+config("flatbuffers_public") {
+  include_dirs = [ "include" ]
+}
+
+source_set("flatbuffers") {
+  sources = []
+  public_configs = [ ":flatbuffers_public" ]
+}
+
+# flatc - flatbuffers schema compiler (host tool, needed by impeller).
+# Use a prebuilt binary copied from /tmp/flatc instead of linking a stub.
+action("flatc") {
+  script = "copy_flatc.py"
+  sources = []
+  outputs = [ "$root_out_dir/flatc" ]
+}

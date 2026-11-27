@@ -1,0 +1,23 @@
+# dear imgui — compile upstream core source (excluding demo).
+
+config("imgui_public") {
+  include_dirs = [ "." ]
+}
+
+source_set("imgui") {
+  sources = [
+    "imgui.cpp",
+    "imgui_draw.cpp",
+    "imgui_tables.cpp",
+    "imgui_widgets.cpp",
+  ]
+  public_configs = [ ":imgui_public" ]
+}
+
+# imgui_glfw backend — stubbed because no glfw backend source is
+# present in this checkout. Consumers that need imgui + glfw should
+# provide imgui_impl_glfw.cpp themselves.
+source_set("imgui_glfw") {
+  sources = []
+  public_configs = [ ":imgui_public" ]
+}

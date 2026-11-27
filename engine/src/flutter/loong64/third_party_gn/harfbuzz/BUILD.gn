@@ -1,0 +1,26 @@
+# harfbuzz — prebuilt from sysroot.
+# Use plain lib names so each toolchain resolves from its own sysroot.
+
+config("harfbuzz_public") {
+  include_dirs = [ "src" ]
+}
+
+config("harfbuzz_link") {
+  libs = [ "harfbuzz" ]
+}
+
+config("harfbuzz_subset_link") {
+  libs = [ "harfbuzz-subset" ]
+}
+
+source_set("harfbuzz") {
+  sources = []
+  all_dependent_configs = [ ":harfbuzz_link" ]
+  public_configs = [ ":harfbuzz_public" ]
+}
+
+source_set("harfbuzz_subset") {
+  sources = []
+  all_dependent_configs = [ ":harfbuzz_subset_link" ]
+  public_configs = [ ":harfbuzz_public" ]
+}

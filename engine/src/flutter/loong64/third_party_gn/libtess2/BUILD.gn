@@ -1,0 +1,18 @@
+# libtess2 — compile upstream Source/.
+
+config("libtess2_public") {
+  include_dirs = [ "." ]
+}
+
+source_set("libtess2") {
+  sources = [
+    "Source/bucketalloc.c",
+    "Source/dict.c",
+    "Source/geom.c",
+    "Source/mesh.c",
+    "Source/priorityq.c",
+    "Source/sweep.c",
+    "Source/tess.c",
+  ]
+  public_configs = [ ":libtess2_public" ]
+}

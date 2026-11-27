@@ -1,0 +1,3 @@
+# Stub: libcxxabi config for loong64 build
+config("libcxxabi_config") {
+}

@@ -1,0 +1,38 @@
+# GLFW — compile upstream source (Linux/X11/Wayland + common posix).
+
+config("glfw_public") {
+  include_dirs = [ "include" ]
+}
+
+source_set("glfw") {
+  sources = [
+    # core
+    "src/context.c",
+    "src/init.c",
+    "src/input.c",
+    "src/monitor.c",
+    "src/platform.c",
+    "src/vulkan.c",
+    "src/window.c",
+    # posix shared
+    "src/posix_module.c",
+    "src/posix_poll.c",
+    "src/posix_thread.c",
+    "src/posix_time.c",
+    # linux joystick
+    "src/linux_joystick.c",
+    # null backend (required at least one platform)
+    "src/null_init.c",
+    "src/null_input.c",
+    "src/null_monitor.c",
+    "src/null_window.c",
+    # x11 backend
+    "src/glx_context.c",
+    "src/x11_init.c",
+    "src/x11_monitor.c",
+    "src/x11_window.c",
+    "src/xkb_unicode.c",
+  ]
+  include_dirs = [ "include", "src" ]
+  public_configs = [ ":glfw_public" ]
+}

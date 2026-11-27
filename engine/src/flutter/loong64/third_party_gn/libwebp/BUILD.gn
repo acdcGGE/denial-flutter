@@ -1,0 +1,46 @@
+# libwebp — prebuilt from sysroot.
+# Use plain lib names so each toolchain resolves from its own sysroot.
+
+config("libwebp_public") {
+  include_dirs = [ "src" ]
+}
+
+config("libwebp_link") {
+  libs = [ "webp" ]
+}
+
+config("libwebpdecoder_link") {
+  libs = [ "webpdecoder" ]
+}
+
+config("libwebpdemux_link") {
+  libs = [ "webpdemux" ]
+}
+
+config("libwebpmux_link") {
+  libs = [ "webpmux" ]
+}
+
+source_set("libwebp") {
+  sources = []
+  all_dependent_configs = [ ":libwebp_link" ]
+  public_configs = [ ":libwebp_public" ]
+}
+
+source_set("libwebpdecoder") {
+  sources = []
+  all_dependent_configs = [ ":libwebpdecoder_link" ]
+  public_configs = [ ":libwebp_public" ]
+}
+
+source_set("libwebpdemux") {
+  sources = []
+  all_dependent_configs = [ ":libwebpdemux_link" ]
+  public_configs = [ ":libwebp_public" ]
+}
+
+source_set("libwebpmux") {
+  sources = []
+  all_dependent_configs = [ ":libwebpmux_link" ]
+  public_configs = [ ":libwebp_public" ]
+}

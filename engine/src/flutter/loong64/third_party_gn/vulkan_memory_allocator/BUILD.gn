@@ -1,0 +1,8 @@
+config("vulkan_memory_allocator_public") {
+  include_dirs = [ "include" ]
+}
+
+source_set("vulkan_memory_allocator") {
+  sources = []
+  public_configs = [ ":vulkan_memory_allocator_public" ]
+}

@@ -1,0 +1,4 @@
+# Stub: swiftshader_libvulkan_static
+source_set("swiftshader_libvulkan_static") {
+  sources = []
+}

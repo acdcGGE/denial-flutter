@@ -1,0 +1,4 @@
+source_set("gtest-parallel") {
+  sources = []
+  include_dirs = [ "." ]
+}

@@ -1,0 +1,4 @@
+source_set("ai") {
+  sources = []
+  include_dirs = [ "." ]
+}

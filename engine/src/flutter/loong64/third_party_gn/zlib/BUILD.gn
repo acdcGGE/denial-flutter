@@ -1,0 +1,31 @@
+# zlib — compile upstream source directly (no sysroot prebuilt used).
+
+config("zlib_public") {
+  include_dirs = [ "." ]
+}
+
+source_set("zlib") {
+  sources = [
+    "adler32.c",
+    "compress.c",
+    "crc32.c",
+    "deflate.c",
+    "gzclose.c",
+    "gzlib.c",
+    "gzread.c",
+    "gzwrite.c",
+    "inflate.c",
+    "infback.c",
+    "inffast.c",
+    "inftrees.c",
+    "trees.c",
+    "uncompr.c",
+    "zutil.c",
+  ]
+  include_dirs = [ "." ]
+  public_configs = [ ":zlib_public" ]
+}
+
+config("zlib_config") {
+  defines = []
+}

@@ -1,0 +1,4 @@
+source_set("pyyaml") {
+  sources = []
+  include_dirs = [ "." ]
+}

@@ -1,0 +1,55 @@
+# googletest + googlemock — compile upstream source.
+
+config("gtest_public") {
+  include_dirs = [ "googletest/include" ]
+}
+
+config("gmock_public") {
+  include_dirs = [
+    "googletest/include",
+    "googlemock/include",
+  ]
+}
+
+source_set("gtest") {
+  sources = [
+    "googletest/src/gtest.cc",
+    "googletest/src/gtest-assertion-result.cc",
+    "googletest/src/gtest-death-test.cc",
+    "googletest/src/gtest-filepath.cc",
+    "googletest/src/gtest-matchers.cc",
+    "googletest/src/gtest-port.cc",
+    "googletest/src/gtest-printers.cc",
+    "googletest/src/gtest-test-part.cc",
+    "googletest/src/gtest-typed-test.cc",
+  ]
+  include_dirs = [ "googletest" ]
+  public_configs = [ ":gtest_public" ]
+}
+
+source_set("gtest_main") {
+  sources = [ "googletest/src/gtest_main.cc" ]
+  include_dirs = [ "googletest" ]
+  deps = [ ":gtest" ]
+  public_configs = [ ":gtest_public" ]
+}
+
+source_set("gmock") {
+  sources = [
+    "googlemock/src/gmock.cc",
+    "googlemock/src/gmock-cardinalities.cc",
+    "googlemock/src/gmock-internal-utils.cc",
+    "googlemock/src/gmock-matchers.cc",
+    "googlemock/src/gmock-spec-builders.cc",
+  ]
+  include_dirs = [ "googlemock", "googletest" ]
+  deps = [ ":gtest" ]
+  public_configs = [ ":gmock_public" ]
+}
+
+source_set("gmock_main") {
+  sources = [ "googlemock/src/gmock_main.cc" ]
+  include_dirs = [ "googlemock", "googletest" ]
+  deps = [ ":gmock", ":gtest" ]
+  public_configs = [ ":gmock_public" ]
+}

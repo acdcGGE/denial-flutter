@@ -1,0 +1,8 @@
+config("json_public") {
+  include_dirs = [ "include" ]
+}
+
+source_set("json") {
+  sources = []
+  public_configs = [ ":json_public" ]
+}

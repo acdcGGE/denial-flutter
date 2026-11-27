@@ -1,0 +1,16 @@
+# FreeType — prebuilt from sysroot.
+# Use plain lib names so each toolchain resolves from its own sysroot.
+
+config("freetype2_public") {
+  include_dirs = [ "include" ]
+}
+
+config("freetype2_link") {
+  libs = [ "freetype" ]
+}
+
+source_set("freetype2") {
+  sources = []
+  all_dependent_configs = [ ":freetype2_link" ]
+  public_configs = [ ":freetype2_public" ]
+}

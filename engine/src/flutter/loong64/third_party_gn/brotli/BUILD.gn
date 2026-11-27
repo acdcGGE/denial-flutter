@@ -1,0 +1,46 @@
+# brotli — prebuilt from sysroot.
+# Use plain lib names so each toolchain resolves from its own sysroot.
+
+config("brotli_public") {
+  include_dirs = [ "c/include" ]
+}
+
+config("brotli_link") {
+  libs = [ "brotlienc" ]
+}
+
+config("brotlidec_link") {
+  libs = [ "brotlidec" ]
+}
+
+config("brotlienc_link") {
+  libs = [ "brotlienc" ]
+}
+
+config("brotlicommon_link") {
+  libs = [ "brotlicommon" ]
+}
+
+source_set("brotli") {
+  sources = []
+  all_dependent_configs = [ ":brotli_link" ]
+  public_configs = [ ":brotli_public" ]
+}
+
+source_set("brotlidec") {
+  sources = []
+  all_dependent_configs = [ ":brotlidec_link" ]
+  public_configs = [ ":brotli_public" ]
+}
+
+source_set("brotlienc") {
+  sources = []
+  all_dependent_configs = [ ":brotlienc_link" ]
+  public_configs = [ ":brotli_public" ]
+}
+
+source_set("brotlicommon") {
+  sources = []
+  all_dependent_configs = [ ":brotlicommon_link" ]
+  public_configs = [ ":brotli_public" ]
+}
