@@ -471,6 +471,10 @@ shared_library("flutter_engine_library") {
   if (is_linux) {
     ldflags += [ "-Wl,--version-script=" +
                  rebase_path("embedder_exports.lst", root_build_dir) ]
+
+    # 引擎依赖随包分发的 ICU 80（系统只有 78），deniald 用 dlopen 加载本库时
+    # 无法从可执行文件继承搜索路径，这里用 $ORIGIN 指向 bundle/lib。
+    ldflags += [ "-Wl,-rpath=\$ORIGIN" ]
   }
 
   deps = [ ":embedder" ]
