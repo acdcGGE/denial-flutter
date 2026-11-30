@@ -24,6 +24,7 @@
 #include "third_party/skia/include/gpu/ganesh/GrDirectContext.h"
 
 #ifdef IMPELLER_SUPPORTS_RENDERING
+#include "impeller/core/denial_live_textures.h"          // nogncheck
 #include "impeller/core/texture_descriptor.h"            // nogncheck
 #include "impeller/display_list/dl_dispatcher.h"         // nogncheck
 #include "impeller/display_list/dl_image_impeller.h"     // nogncheck
@@ -34,7 +35,6 @@
 #include "impeller/tessellator/path_tessellator.h"       // nogncheck
 #ifdef SHELL_ENABLE_GL
 #include "impeller/renderer/backend/gles/context_gles.h"  // nogncheck
-#include "impeller/renderer/backend/gles/denial_resource_audit_gles.h"  // nogncheck
 #include "impeller/renderer/backend/gles/texture_gles.h"  // nogncheck
 #endif                                                    // SHELL_ENABLE_GL
 #ifdef SHELL_ENABLE_VULKAN
@@ -350,16 +350,16 @@ EmbedderExternalViewEmbedder::DenialLayeredAuditFrame(int64_t flutter_view_id) {
       << " compose_max_us=" << audit.compose_max.ToMicrosecondsF()
       << " recompose_total_us=" << audit.recompose_time.ToMicrosecondsF()
       << " recompose_max_us=" << audit.recompose_max.ToMicrosecondsF();
-#if defined(IMPELLER_SUPPORTS_RENDERING) && defined(SHELL_ENABLE_GL)
+#if defined(IMPELLER_SUPPORTS_RENDERING)
   // What the engine holds in GPU memory, every five seconds.
   static fml::TimePoint last_texture_report;
-  if (impeller::DenialLiveTexturesGLES::Enabled() &&
+  if (impeller::DenialLiveTextures::Enabled() &&
       now - last_texture_report >= fml::TimeDelta::FromSeconds(5)) {
     last_texture_report = now;
     FML_LOG(IMPORTANT) << "Denial live textures "
-                       << impeller::DenialLiveTexturesGLES::Describe();
+                       << impeller::DenialLiveTextures::Describe();
   }
-#endif  // IMPELLER_SUPPORTS_RENDERING && SHELL_ENABLE_GL
+#endif  // IMPELLER_SUPPORTS_RENDERING
   audit = DenialLayeredAudit{};
   audit.interval_start = now;
   return &audit;
@@ -1943,17 +1943,54 @@ size_t DenialAttachmentBytes(
          static_cast<size_t>(descriptor.sample_count);
 }
 
-// Drops slice attachments of sizes no build used for a while, then the least
-// recently used ones while the rest exceed a budget: an animation through
-// many slice sizes leaves its attachments behind only for a short time.
+// Slice attachments no render used for this long go: a still screen
+// renders no slices and keeps none.
+constexpr fml::TimeDelta kDenialSliceAttachmentIdle =
+    fml::TimeDelta::FromSeconds(1);
+
+// The kept attachments a slice of `size` renders with. A multisampled slice
+// takes its size's own: the multisample color is the pass's first
+// attachment and sets the framebuffer's size. A single-sampled slice takes
+// its size's own, else the smallest kept single-sampled depth/stencil that
+// covers it with at most twice its area: a framebuffer takes the color's
+// size, and a larger depth/stencil is valid.
+EmbedderExternalViewEmbedder::DenialSliceAttachments* DenialSliceAttachmentsFor(
+    std::map<std::tuple<int64_t, int64_t, bool>,
+             EmbedderExternalViewEmbedder::DenialSliceAttachments>& kept,
+    const DlISize& size,
+    bool msaa) {
+  const auto key = std::make_tuple(static_cast<int64_t>(size.width),
+                                   static_cast<int64_t>(size.height), msaa);
+  if (auto found = kept.find(key); found != kept.end() || msaa) {
+    return &kept[key];
+  }
+  const int64_t area = size.width * size.height;
+  EmbedderExternalViewEmbedder::DenialSliceAttachments* best = nullptr;
+  int64_t best_area = 0;
+  for (auto& [other, attachments] : kept) {
+    const auto [width, height, other_msaa] = other;
+    const int64_t other_area = width * height;
+    if (!other_msaa && attachments.depth_stencil && width >= size.width &&
+        height >= size.height && other_area <= area * 2 &&
+        (!best || other_area < best_area)) {
+      best = &attachments;
+      best_area = other_area;
+    }
+  }
+  return best ? best : &kept[key];
+}
+
+// Drops slice attachments no render used for kDenialSliceAttachmentIdle,
+// then the least recently used ones while the rest exceed a budget: an
+// animation through many slice sizes leaves its attachments behind only
+// for a short time.
 void DenialTrimSliceAttachments(
     std::map<std::tuple<int64_t, int64_t, bool>,
              EmbedderExternalViewEmbedder::DenialSliceAttachments>& kept,
-    uint64_t frame) {
-  constexpr uint64_t kIdleFrames = 240;
+    fml::TimePoint now) {
   constexpr size_t kBudgetBytes = size_t{192} << 20;
-  std::erase_if(kept, [frame](const auto& entry) {
-    return frame - entry.second.last_frame > kIdleFrames;
+  std::erase_if(kept, [now](const auto& entry) {
+    return now - entry.second.last_used > kDenialSliceAttachmentIdle;
   });
   size_t bytes = 0;
   for (const auto& [key, attachments] : kept) {
@@ -1963,7 +2000,7 @@ void DenialTrimSliceAttachments(
   while (bytes > kBudgetBytes && !kept.empty()) {
     auto oldest = std::min_element(
         kept.begin(), kept.end(), [](const auto& a, const auto& b) {
-          return a.second.last_frame < b.second.last_frame;
+          return a.second.last_used < b.second.last_used;
         });
     bytes -= DenialAttachmentBytes(oldest->second.msaa_color) +
              DenialAttachmentBytes(oldest->second.depth_stencil);
@@ -2217,7 +2254,8 @@ void EmbedderExternalViewEmbedder::SubmitDenialLayered(
     const bool keep_attachments =
         context->GetBackendType() == impeller::Context::BackendType::kVulkan;
     ++denial_slice_frame_;
-    DenialTrimSliceAttachments(denial_slice_attachments_, denial_slice_frame_);
+    DenialTrimSliceAttachments(denial_slice_attachments_,
+                               fml::TimePoint::Now());
     // The repaint bounds describe the output's damage clip; slices render
     // in full into their own targets.
     const auto repaint_bounds = content_context.GetFrameRepaintBounds();
@@ -2444,6 +2482,11 @@ void EmbedderExternalViewEmbedder::SubmitDenialLayered(
           }
         }
       }
+      if (placement.has_value()) {
+        // The raster holds the picture opaque; its group opacity applies
+        // when the blits draw.
+        placement->opacity = picture_opacity;
+      }
       if (placement.has_value() != was_placed) {
         // The slice changes how it is drawn: where it stands still, the
         // frame's damage does not cover it.
@@ -2497,10 +2540,9 @@ void EmbedderExternalViewEmbedder::SubmitDenialLayered(
         slices_rendered = slices_rendered || prepared;
         DenialSliceAttachments* attachments = nullptr;
         if (keep_attachments && prepared) {
-          attachments = &denial_slice_attachments_[std::make_tuple(
-              static_cast<int64_t>(slot.storage.size.width),
-              static_cast<int64_t>(slot.storage.size.height), msaa)];
-          attachments->last_frame = denial_slice_frame_;
+          attachments = DenialSliceAttachmentsFor(denial_slice_attachments_,
+                                                  slot.storage.size, msaa);
+          attachments->last_used = fml::TimePoint::Now();
         }
         if (!prepared ||
             !DenialRenderSlice(content_context, context, slot.storage,
