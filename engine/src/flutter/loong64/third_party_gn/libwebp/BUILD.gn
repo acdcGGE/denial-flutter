@@ -23,7 +23,12 @@ config("libwebpmux_link") {
 
 source_set("libwebp") {
   sources = []
-  all_dependent_configs = [ ":libwebp_link" ]
+  # Skia 的 WebP 解码（含动图）会调用 libwebpdemux，系统库场景下必须一并链接，
+  # 否则 libflutter_engine.so 会留下 WebPDemux* 未定义符号，设备端 dlopen 失败。
+  all_dependent_configs = [
+    ":libwebp_link",
+    ":libwebpdemux_link",
+  ]
   public_configs = [ ":libwebp_public" ]
 }
 
