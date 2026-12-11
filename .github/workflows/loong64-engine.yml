@@ -442,6 +442,26 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      # denial's flatbuffers BUILD.gn replaces the real flatc target with a
+      # copy of a prebuilt binary at /tmp/flatc (builder had one). Build it
+      # from the vendored sources so the version matches the runtime headers.
+      - name: Build flatc from vendored flatbuffers
+        run: |
+          set -euo pipefail
+          FB=flutter/engine/src/flutter/third_party/flatbuffers
+          if ! command -v cmake >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y cmake
+          fi
+          cmake -G Ninja -S "$FB" -B /tmp/flatc-build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DFLATBUFFERS_BUILD_TESTS=OFF \
+            -DFLATBUFFERS_BUILD_FLATLIB=OFF \
+            -DFLATBUFFERS_BUILD_FLATHASH=OFF
+          cmake --build /tmp/flatc-build --target flatc -j"$(nproc)"
+          cp /tmp/flatc-build/flatc /tmp/flatc
+          chmod +x /tmp/flatc
+          /tmp/flatc --version
+
       - name: Build engine archives (ninja)
         working-directory: flutter/engine/src
         run: |
