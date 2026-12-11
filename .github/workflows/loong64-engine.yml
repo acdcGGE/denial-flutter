@@ -370,6 +370,15 @@ jobs:
         run: |
           set -euo pipefail
           cd flutter/engine/src/flutter/third_party/dart
+          # CIPD devtools sources are unreachable; dart's root pubspec uses a
+          # path dependency on third_party/devtools/devtools_shared. Same
+          # minimal stub that build.sh generates.
+          dev=third_party/devtools/devtools_shared
+          if [ ! -f "$dev/pubspec.yaml" ]; then
+            mkdir -p "$dev/lib"
+            printf "name: devtools_shared\nversion: 1.0.0\nenvironment:\n  sdk: '>=3.11.0 <4.0.0'\n" > "$dev/pubspec.yaml"
+            printf '// Stub for devtools_shared\nlibrary devtools_shared;\n' > "$dev/lib/devtools_shared.dart"
+          fi
           if [ ! -x tools/sdks/dart-sdk/bin/dart ]; then
             mkdir -p tools/sdks
             url="https://storage.googleapis.com/dart-archive/channels/stable/release/3.13.4/sdk/dartsdk-linux-x64-release.zip"
