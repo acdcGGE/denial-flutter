@@ -347,6 +347,22 @@ jobs:
           echo "=== verification ==="
           ls "$TP/icu/BUILD.gn" "$TP/swiftshader/BUILD.gn" "$TP/angle/BUILD.gn" "$TP/zlib/BUILD.gn"
 
+      # impeller's gles backend lists ANGLE headers as sources on non-android
+      # targets; denial's DEPS has no angle checkout at all, so fetch just the
+      # public headers (partial clone, a couple of MB).
+      - name: Fetch ANGLE headers for impeller gles backend
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/angle
+          git clone --filter=blob:none --sparse --depth 1 \
+            https://chromium.googlesource.com/chromium/src/third_party/angle /tmp/angle
+          cd /tmp/angle
+          git sparse-checkout set include
+          ANGLE="$GITHUB_WORKSPACE/flutter/engine/src/flutter/third_party/angle"
+          mkdir -p "$ANGLE"
+          cp -a include "$ANGLE/"
+          ls -la "$ANGLE/include/GLES2/gl2ext.h" "$ANGLE/include/GLES3/gl3.h"
+
       # ── GN + Ninja build ───────────────────────────────────────────────
       - name: Configure engine (gn)
         working-directory: flutter/engine/src
