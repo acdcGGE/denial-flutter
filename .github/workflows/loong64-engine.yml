@@ -106,9 +106,33 @@ jobs:
           git checkout --detach "$ref"
           cd ..
           cp workflow-src/tooling/dot-gclient.py flutter/.gclient
-          # Patch gitee depot_tools -> chromium official
-          python3 -c 'p="flutter/DEPS"; c=open(p).read(); open(p,"w").write(c.replace("https://gitee.com/mirrors_chromium_googlesource/depot_tools@","https://chromium.googlesource.com/chromium/tools/depot_tools.git@"))'
-          grep depot_tools flutter/DEPS
+          # Patch DEPS:
+          #  1. gitee depot_tools -> chromium official
+          #  2. restore gclient_gn_args_file (stripped in denial's minimal DEPS);
+          #     gclient uses it to generate
+          #     engine/src/flutter/third_party/dart/build/config/gclient_args.gni
+          #     which dart's BUILD.gn imports. Without it GN fails with
+          #     "Can't load input file: ...gclient_args.gni".
+          python3 - <<'PY'
+          p = 'flutter/DEPS'
+          c = open(p).read()
+          c = c.replace(
+              'https://gitee.com/mirrors_chromium_googlesource/depot_tools@',
+              'https://chromium.googlesource.com/chromium/tools/depot_tools.git@')
+          if 'gclient_gn_args_file' not in c:
+              c = c.replace(
+                  'vars = {',
+                  "vars = {'checkout_llvm': False, 'build_devtools_from_sources': False, ",
+                  1)
+              c += (
+                  "\n"
+                  "gclient_gn_args_file = "
+                  "'engine/src/flutter/third_party/dart/build/config/gclient_args.gni'\n"
+                  "gclient_gn_args = ['checkout_llvm', 'build_devtools_from_sources']\n"
+              )
+          open(p, 'w').write(c)
+          PY
+          grep -n "depot_tools\|gclient_gn_args" flutter/DEPS | head
           cd flutter && git rev-parse HEAD
           cd ..
 
@@ -162,10 +186,18 @@ jobs:
           echo "=== Second gclient sync (post-patches, with hooks) ==="
           gclient sync --no-history --shallow -R -D
           echo ""
-          echo "=== Verify gclient_args.gni exists (Dart needs it) ==="
-          for p in engine/src/flutter/third_party/dart/build/config/gclient_args.gni; do
-            if [ -f "$p" ]; then echo "  ✅ $p"; else echo "  ❌ MISSING $p"; fi
-          done
+          GNI=engine/src/flutter/third_party/dart/build/config/gclient_args.gni
+          if [ ! -f "$GNI" ]; then
+            echo "gclient did not generate $GNI — writing fallback"
+            mkdir -p "$(dirname "$GNI")"
+            {
+              echo "# This is a generated file. Do not edit."
+              echo "checkout_llvm = false"
+              echo "build_devtools_from_sources = false"
+            } > "$GNI"
+          fi
+          echo "=== gclient_args.gni (Dart needs it) ==="
+          cat "$GNI"
 
       # ── Toolchain ─────────────────────────────────────────────────────
       # denial-flutter DEPS stripped — missing gn CIPD entry.
