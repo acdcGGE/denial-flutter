@@ -62,6 +62,13 @@ jobs:
             libxcursor-dev libxinerama-dev libxkbcommon-dev libwayland-dev \
             libdrm-dev libgbm-dev libgl-dev libegl-dev libgles-dev \
             libepoxy-dev libasound2-dev libjsoncpp-dev
+          # build/config/linux/pkg-config.py only searches
+          # <sysroot>/usr/lib/pkgconfig and <sysroot>/usr/share/pkgconfig,
+          # while Ubuntu keeps .pc files in the multiarch dir.
+          sudo mkdir -p /usr/lib/pkgconfig
+          sudo find /usr/lib/x86_64-linux-gnu/pkgconfig -name '*.pc' \
+            -exec ln -sfn {} /usr/lib/pkgconfig/ \;
+          pkg-config --variable=prefix freetype2
 
       # ── Jammy compat libs (prebuilt clang links to libicu70) ────────
       - name: Install jammy compat libs for prebuilt clang
