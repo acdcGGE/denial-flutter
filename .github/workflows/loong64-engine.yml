@@ -32,7 +32,6 @@ jobs:
     name: "linux-loong64-${{ matrix.mode }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 350
-    if: github.event_name != 'workflow_dispatch' || inputs.runtime-mode == 'all' || inputs.runtime-mode == matrix.mode
     strategy:
       fail-fast: false
       matrix:
