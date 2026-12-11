@@ -449,6 +449,29 @@ jobs:
           grep -rE "std::(acos|asin|atan|atan2|cos|sin|tan|sqrt|fabs|floor|ceil|round|pow|exp|log|log2|log10|fmod|hypot|copysign)f\(" \
             --include="*.h" --include="*.cc" . | wc -l
 
+      # The fork commented out the pango autoptr fallbacks assuming a pango
+      # 1.58+ sysroot, but the trixie loong64 sysroot ships pango 1.56.3,
+      # whose pango-context.h has no G_DEFINE_AUTOPTR_CLEANUP_FUNC(PangoContext).
+      # Restore it behind a version guard (atk 2.56 already provides AtkObject).
+      - name: Patch pango autoptr fallback for sysroot pango
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/flutter
+          python3 - <<'PY'
+          p = 'shell/platform/linux/fl_accessible_text_field.cc'
+          c = open(p).read()
+          anchor = '// G_DEFINE_AUTOPTR_CLEANUP_FUNC(PangoContext, g_object_unref)'
+          guard = '#if !PANGO_VERSION_CHECK(1, 58, 0)'
+          if anchor in c and guard not in c:
+              c = c.replace(
+                  anchor,
+                  anchor + '\n' + guard +
+                  '\nG_DEFINE_AUTOPTR_CLEANUP_FUNC(PangoContext, g_object_unref)\n#endif',
+                  1)
+              open(p, 'w').write(c)
+          print('pango fallback applied:', guard in open(p).read())
+          PY
+
       # ── GN + Ninja build ───────────────────────────────────────────────
       - name: Configure engine (gn)
         working-directory: flutter/engine/src
