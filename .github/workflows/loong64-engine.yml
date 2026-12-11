@@ -162,14 +162,50 @@ jobs:
           gclient sync --no-history --shallow --nohooks -R -D
 
       # ── Toolchain ─────────────────────────────────────────────────────
+      # denial-flutter DEPS is stripped down (no buildtools solution).
+      # flutter/tools/gn.py needs buildtools/linux-x64/{gn,clang} at repo root.
+      # We use depot_tools fetch to get gn, then dart-loong64 prebuilt for clang.
+      - name: Fetch gn binary via depot_tools fetch
+        run: |
+          set -euo pipefail
+          cd flutter
+          echo "=== Downloading gn via fetch ==="
+          fetch --arch=amd64 --platform=linux gn
+          echo ""
+          ls -la buildtools/linux-x64/
+          echo ""
+          buildtools/linux-x64/gn --version
+
       - name: Install LoongArch-capable clang
         run: |
-          clang_dir="$PWD/flutter/engine/src/flutter/buildtools/linux-x64/clang"
+          set -euo pipefail
+          cd flutter
+          clang_dir="buildtools/linux-x64/clang"
           rm -rf "$clang_dir"
           mkdir -p "$clang_dir"
-          echo "Downloading dart-loong64 prebuilt clang..."
-          wget -qO - https://github.com/dart-loong64/buildtools/releases/latest/download/clang-linux-x64.tar.xz | tar -xJ -C "$clang_dir"
+          echo "Downloading dart-loong64 prebuilt clang to $clang_dir"
+          wget -qO - https://github.com/dart-loong64/buildtools/releases/latest/download/clang-linux-x64.tar.xz \
+            | tar -xJ -C "$clang_dir"
+          echo ""
+          ls "$clang_dir/bin/" | head -15
+          echo ""
           "$clang_dir/bin/clang" --version | head -3
+          "$clang_dir/bin/ld.lld" --version 2>&1 | head -2 || true
+
+      - name: Verify toolchain layout matches gn.py expectations
+        run: |
+          echo "=== Expected paths ==="
+          cd flutter
+          for f in buildtools/linux-x64/gn buildtools/linux-x64/clang/bin/clang buildtools/linux-x64/clang/bin/ld.lld; do
+            if [ -e "$f" ]; then echo "  ✅ $f"; else echo "  ❌ MISSING: $f"; fi
+          done
+          echo ""
+          echo "=== Depot tools in PATH ==="
+          which fetch gclient gn python3
+          echo ""
+          echo "=== Working tree ==="
+          pwd
+          ls -d buildtools engine/src 2>/dev/null
 
       - name: Install Linux sysroots
         working-directory: flutter/engine/src/build/linux/sysroot_scripts
