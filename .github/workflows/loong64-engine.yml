@@ -162,90 +162,29 @@ jobs:
           gclient sync --no-history --shallow --nohooks -R -D
 
       # ── Toolchain ─────────────────────────────────────────────────────
-      # denial-flutter DEPS is stripped — missing gn CIPD entry.
+      # denial-flutter DEPS stripped — missing gn CIPD entry.
       # flutter/tools/gn.py looks for gn at engine/src/flutter/third_party/gn/gn
-      # Hosted runners may not reach CIPD. We diagnose then build from source.
-      - name: Diagnose network reachability (what can hosted runner access?)
-        run: |
-          echo "=== Network connectivity test ==="
-          for url in \
-            "https://chrome-infra-packages.appspot.com/dl/gn/gn/linux-amd64" \
-            "https://storage.googleapis.com/chrome-gn/Linux/amd64/gn" \
-            "https://storage.googleapis.com/cr-buildbucket-download-win/gn-linux-amd64" \
-            "https://gn.googlesource.com/gn" \
-            "https://github.com/ninja-build/gn" \
-            "https://archlinux.org/packages/extra/x86_64/gn/json/" \
-            "https://chromium.googlesource.com/chromium/tools/depot_tools.git"; do
-            code=$(curl -sSL -o /dev/null -w "%{http_code}" -m 10 "$url" || echo "000")
-            echo "  HTTP $code  $url"
-          done
-          echo ""
-          echo "=== Available compilers ==="
-          which g++ clang++ clang gcc 2>/dev/null; g++ --version 2>/dev/null | head -1
-          echo ""
-          echo "=== Disk ==="
-          df -h .
-
-      - name: Get gn binary (diagnosis-driven)
+      # Hosted runners can reach archive.archlinux.org (but not CIPD/GCS).
+      # We download gn binary from Arch Linux prebuilt package.
+      - name: Download gn from Arch Linux package
         run: |
           set -euo pipefail
           cd flutter/engine/src/flutter
           GN_DIR="third_party/gn"
           mkdir -p "$GN_DIR"
-          echo "=== Strategy 1: depot_tools gn.py ==="
-          if command -v gn &>/dev/null; then
-            # depot_tools has a gn shim that downloads the real binary
-            echo "depot_tools gn found, triggering download..."
-            (gn --version 2>&1 || true) | head -5
-            # Copy wherever it downloaded
-            for p in buildtools/linux-x64/gn third_party/gn/gn ../buildtools/linux-x64/gn; do
-              if [ -f "$p" ]; then
-                cp "$p" "$GN_DIR/gn"
-                echo "Copied $p -> $GN_DIR/gn"
-                break
-              fi
-            done
-          fi
-          if [ -f "$GN_DIR/gn" ]; then
-            chmod +x "$GN_DIR/gn"
-            echo "=== gn OK ==="
-            file "$GN_DIR/gn"
-            "$GN_DIR/gn" --version || true
-            exit 0
-          fi
-          echo ""
-          echo "=== Strategy 2: compile gn from C++ source ==="
-          rm -rf /tmp/gn-build
-          if git clone --depth 1 https://gn.googlesource.com/gn /tmp/gn-build 2>/dev/null; then
-            echo "Cloned gn source from googlesource"
-          elif git clone --depth 1 https://github.com/ninja-build/gn.git /tmp/gn-build 2>/dev/null; then
-            echo "Cloned gn from GitHub mirror"
-          else
-            echo "FATAL: cannot reach any gn source"
-            exit 1
-          fi
-          cd /tmp/gn-build
-          echo ""
-          ls -la
-          echo ""
-          echo "Building gn..."
-          python3 build.py 2>&1 | tail -20 || \
-            (test -f CMakeLists.txt && cmake . && make -j$(nproc))
-          if [ -f out/gn ]; then
-            cp out/gn "$GITHUB_WORKSPACE/flutter/engine/src/flutter/$GN_DIR/gn"
-          elif ls | grep -q "^gn$" && [ -x gn ]; then
-            cp gn "$GITHUB_WORKSPACE/flutter/engine/src/flutter/$GN_DIR/gn"
-          else
-            ls out/ 2>/dev/null
-            echo "Still can't find gn binary"
-            exit 1
-          fi
+          echo "=== Downloading gn from archive.archlinux.org ==="
+          ARCH_URL="https://archive.archlinux.org/packages/g/gn/gn-0.2540.150a9d6b-1-x86_64.pkg.tar.zst"
+          curl -fsSLo /tmp/gn.pkg.tar.zst "$ARCH_URL"
+          echo "Downloaded: $(wc -c < /tmp/gn.pkg.tar.zst) bytes"
+          mkdir -p /tmp/gn-extract
+          tar --zstd -xf /tmp/gn.pkg.tar.zst -C /tmp/gn-extract
+          cp /tmp/gn-extract/usr/bin/gn "$GN_DIR/gn"
           chmod +x "$GN_DIR/gn"
           echo ""
           file "$GN_DIR/gn"
           "$GN_DIR/gn" --version
           echo ""
-          echo "gn ready!"
+          echo "gn ready at $(realpath "$GN_DIR/gn")"
 
       - name: Install LoongArch-capable clang
         run: |
