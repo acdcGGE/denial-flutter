@@ -164,16 +164,16 @@ jobs:
       # ── Toolchain ─────────────────────────────────────────────────────
       # denial-flutter DEPS is stripped down (no buildtools solution).
       # flutter/tools/gn.py needs buildtools/linux-x64/{gn,clang} at repo root.
-      # We use depot_tools fetch to get gn, then dart-loong64 prebuilt for clang.
-      - name: Fetch gn binary via depot_tools fetch
+      - name: Download gn binary (Chromium CIPD)
         run: |
           set -euo pipefail
           cd flutter
-          echo "=== Downloading gn via fetch ==="
-          fetch --arch=amd64 --platform=linux gn
-          echo ""
-          ls -la buildtools/linux-x64/
-          echo ""
+          mkdir -p buildtools/linux-x64
+          echo "=== Downloading gn from CIPD ==="
+          curl -fsSLo buildtools/linux-x64/gn \
+            "https://chrome-infra-packages.appspot.com/dl/gn/gn/linux-amd64"
+          chmod +x buildtools/linux-x64/gn
+          file buildtools/linux-x64/gn
           buildtools/linux-x64/gn --version
 
       - name: Install LoongArch-capable clang
