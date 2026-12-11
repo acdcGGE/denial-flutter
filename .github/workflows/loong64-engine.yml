@@ -331,6 +331,21 @@ jobs:
           # the global -I (third_party) keeps the whole tree consistent.
           ln -sfn icu/source/common/unicode "$TP/unicode"
 
+          # The trixie loong64 sysroot ships libicu-dev 76 headers while the
+          # DEPS ICU is 80. A translation unit that reaches ICU through the
+          # sysroot would mix 76 (platform.h without U_LIFETIME_BOUND) with the
+          # bundled 80 headers and fail with "expected ')'" in ustring.h.
+          # Refresh the sysroot copies so every include path sees one version.
+          SYSROOT=../build/linux/debian_trixie_loong64-sysroot
+          if [ -d "$SYSROOT/usr/include/unicode" ]; then
+            cp -af "$TP/icu/source/common/unicode/." "$SYSROOT/usr/include/unicode/"
+            if [ -d "$TP/icu/source/i18n/unicode" ]; then
+              cp -af "$TP/icu/source/i18n/unicode/." "$SYSROOT/usr/include/unicode/"
+            fi
+            echo -n "sysroot ICU headers now: "
+            grep -m1 'U_ICU_VERSION "' "$SYSROOT/usr/include/unicode/uvernum.h"
+          fi
+
           # BUILD.gn files missing from upstream third_party mirrors
           if [ -d "$L/third_party_gn" ]; then
             cd "$L/third_party_gn"
@@ -516,12 +531,6 @@ jobs:
           ninja -C out/build \
             "zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip" \
             "zip_archives/linux-loong64/font-subset.zip"
-          if [ "${{ matrix.mode }}" = "debug" ]; then
-            ninja -C out/build zip_archives/linux-loong64/artifacts.zip zip_archives/flutter_patched_sdk.zip
-          fi
-          if [ "${{ matrix.mode }}" = "release" ]; then
-            ninja -C out/build zip_archives/flutter_patched_sdk_product.zip
-          fi
 
       # ── Verify ─────────────────────────────────────────────────────────
       - name: Verify archives
