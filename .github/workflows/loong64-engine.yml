@@ -2,31 +2,22 @@ name: loong64 engine build
 
 on:
   push:
-    branches:
-      - loong64-cross-build
-      - denial/*
+    branches: [loong64-cross-build]
     paths:
       - '.github/workflows/loong64-engine.yml'
-      - 'DEPS'
-      - 'engine/**'
   workflow_dispatch:
     inputs:
       flutter-ref:
-        description: "Flutter repo ref (commit or branch)"
+        description: "Flutter ref"
         required: false
         default: "${{ github.sha }}"
       runtime-mode:
-        description: "Build mode: release, profile, debug, or all"
+        description: "Build mode"
         required: false
         default: "all"
 
 env:
   DEPOT_TOOLS_UPDATE: "1"
-  XZ_DEFAULTS: "-T 0"
-
-concurrency:
-  group: loong64-engine-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build:
@@ -39,187 +30,19 @@ jobs:
       matrix:
         mode: [debug, profile, release]
     steps:
-      # ── Checkout workflow repo (for tooling + patches) ────────────────
       - uses: actions/checkout@v4
         with:
           path: workflow-src
-          submodules: false
 
-      # ── System deps ───────────────────────────────────────────────────
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build zip unzip curl ca-certificates git \
-            build-essential file pkg-config python3 python3-pip \
-            xz-utils zstd rsync
+          sudo apt-get install -y ninja-build python3
 
-      # ── Jammy compat libs (prebuilt clang linked against libicu70) ────
-      - name: Install jammy compat libs for prebuilt clang
+      - name: Print debug info
         run: |
-          set -euo pipefail
-          CAND=$(grep -h -m1 '^URIs:' /etc/apt/sources.list.d/*.sources 2>/dev/null | awk '{print $2}')
-          case "$CAND" in mirror+file:*) CAND=$(cat "${CAND#mirror+file:}") ;; esac
-          BASE=""
-          for b in $CAND https://archive.ubuntu.com/ubuntu; do
-            if curl -fsSL "$b/dists/jammy/main/binary-amd64/Packages.gz" -o /tmp/p.gz; then
-              BASE="$b"; break
-            fi
-          done
-          [ -n "$BASE" ] || { echo "no reachable jammy mirror"; exit 1; }
-          > /tmp/Packages
-          for pocket in jammy jammy-updates jammy-security; do
-            curl -fsSL "$BASE/dists/$pocket/main/binary-amd64/Packages.gz" | gzip -dc >> /tmp/Packages || true
-          done
-          sudo mkdir -p /opt/jammy-compat
-          for p in libicu70 libxml2; do
-            FILE=$(awk -v p="$p" 'BEGIN{RS="";FS="\n"} $1=="Package: "p {for(i=1;i<=NF;i++) if ($i ~ /^Filename: /) {sub(/^Filename: /,"",$i); print $i; exit}}' /tmp/Packages)
-            echo "$p -> $FILE"
-            curl -fsSLo /tmp/pkg.deb "$BASE/$FILE"
-            rm -rf /tmp/pkgx && mkdir /tmp/pkgx
-            dpkg-deb -x /tmp/pkg.deb /tmp/pkgx
-            find /tmp/pkgx -name "*.so*" -exec sudo cp -a {} /opt/jammy-compat/ \;
-          done
-          echo "LD_LIBRARY_PATH=/opt/jammy-compat" >> "$GITHUB_ENV"
-
-      # ── Depot tools ────────────────────────────────────────────────────
-      - name: Clone depot_tools
-        run: |
-          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git ./depot_tools
-          echo "$PWD/depot_tools" >> "$GITHUB_PATH"
-
-      # ── Clone denial-flutter + patch DEPS ──────────────────────────────
-      - name: Clone denial-flutter and patch DEPS
-        run: |
-          set -euo pipefail
-          mkdir -p flutter
-          ref="${{ inputs.flutter-ref || github.sha }}"
-          git clone --depth 1 --branch "$ref" https://github.com/acdcGGE/denial-flutter.git flutter
-          cd flutter
-          # If ref is a commit hash not a branch, fetch it
-          if ! git cat-file -t "$ref" 2>/dev/null | grep -q commit; then
-            git fetch --depth 1 origin "$ref"
-          fi
-          git checkout --detach "$ref"
-          cd ..
-          # Copy .gclient config
-          cp workflow-src/tooling/dot-gclient.py flutter/.gclient
-          # Patch DEPS: gitee depot_tools -> chromium official
-          python3 -c 'import sys; p="flutter/DEPS"; c=open(p).read(); old="https://gitee.com/mirrors_chromium_googlesource/depot_tools@"; new="https://chromium.googlesource.com/chromium/tools/depot_tools.git@"; open(p,"w").write(c.replace(old,new)); print("DEPS depot_tools patched")'
-          grep depot_tools flutter/DEPS
-
-      # ── Gclient sync ──────────────────────────────────────────────────
-      - name: Sync flutter engine sources (gclient)
-        working-directory: flutter
-        env:
-          GIT_TERMINAL_PROMPT: "0"
-          SEGMENT_DOWNLOAD_TIMEOUT_MINS: "10"
-        run: |
+          echo "Runner: $(uname -a)"
+          echo "Disk:"
           df -h .
-          du -sh . 2>/dev/null || true
-          gclient sync --no-history --shallow -R -D
-          df -h .
-
-      # ── Disk cleanup ──────────────────────────────────────────────────
-      - name: Remove unused dirs to save space
-        run: |
-          cd flutter
-          du -sh .
-          rm -rf engine/src/fuchsia
-          rm -rf engine/src/flutter/third_party/depot_tools
-          rm -rf engine/src/flutter/buildtools/linux-x64/clang
-          du -sh .
-          df -h .
-
-      # ── Apply patches ─────────────────────────────────────────────────
-      - name: Apply Flutter loong64 patches
-        run: |
-          set -euo pipefail
-          cd flutter
-          for patch in "$GITHUB_WORKSPACE/workflow-src/patches/flutter/"*.patch; do
-            echo "=== $(basename $patch) ==="
-            git apply --check "$patch" && git apply "$patch" || {
-              echo "Already applied or conflict — skipping"
-            }
-          done
-
-      - name: Apply Dart loong64 patches
-        run: |
-          set -euo pipefail
-          cd flutter/engine/src/flutter/third_party/dart
-          for patch in "$GITHUB_WORKSPACE/workflow-src/patches/dart/"*.patch; do
-            echo "=== $(basename $patch) ==="
-            git apply --check "$patch" && git apply "$patch" || {
-              echo "Already applied or conflict — skipping"
-            }
-          done
-
-      - name: Sync patched dependencies
-        working-directory: flutter
-        run: |
-          gclient sync --no-history --shallow --nohooks -R -D
-
-      # ── Toolchain ─────────────────────────────────────────────────────
-      - name: Install LoongArch-capable clang
-        run: |
-          clang_dir="$PWD/flutter/engine/src/flutter/buildtools/linux-x64/clang"
-          rm -rf "$clang_dir"
-          mkdir -p "$clang_dir"
-          wget -qO - https://github.com/dart-loong64/buildtools/releases/latest/download/clang-linux-x64.tar.xz | tar -xJ -C "$clang_dir"
-          "$clang_dir/bin/clang" --version | head -3
-
-      - name: Install Linux sysroots
-        working-directory: flutter/engine/src/build/linux/sysroot_scripts
-        run: |
-          python3 install-sysroot.py --arch=amd64
-          python3 install-sysroot.py --arch=loong64
-
-      # ── GN + Ninja build ───────────────────────────────────────────────
-      - name: Configure engine (gn)
-        working-directory: flutter/engine/src
-        run: |
-          ./flutter/tools/gn \
-            --target-os linux \
-            --linux-cpu loong64 \
-            --runtime-mode ${{ matrix.mode }} \
-            --target-dir build \
-            --no-build-glfw-shell \
-            --no-build-embedder-examples \
-            --no-enable-unittests \
-            --enable-fontconfig \
-            --no-goma \
-            --no-stripped
-
-      - name: Build engine archives (ninja)
-        working-directory: flutter/engine/src
-        run: |
-          set -euo pipefail
-          echo "Building loong64 ${{ matrix.mode }}..."
-          ninja -C out/build \
-            "zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip" \
-            "zip_archives/linux-loong64/font-subset.zip"
-          if [ "${{ matrix.mode }}" = "debug" ]; then
-            ninja -C out/build zip_archives/linux-loong64/artifacts.zip zip_archives/flutter_patched_sdk.zip
-          fi
-          if [ "${{ matrix.mode }}" = "release" ]; then
-            ninja -C out/build zip_archives/flutter_patched_sdk_product.zip
-          fi
-
-      # ── Verify ─────────────────────────────────────────────────────────
-      - name: Verify archives
-        run: |
-          cd flutter/engine/src/out/build/zip_archives
-          find . -name "*.zip" -printf "%s %p\n" | sort -n
-          unzip -l "linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip"
-          SO=$(find . -name "libflutter_engine.so" | head -1)
-          [ -n "$SO" ] && file "$SO"
-
-      # ── Upload artifacts ───────────────────────────────────────────────
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: engine-archives-loong64-${{ matrix.mode }}
-          path: flutter/engine/src/out/build/zip_archives
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 9
+          echo "Mode: ${{ matrix.mode }}"
+          echo "Ref: ${{ inputs.flutter-ref }}"
