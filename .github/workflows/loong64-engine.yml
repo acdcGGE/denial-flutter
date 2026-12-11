@@ -181,8 +181,14 @@ jobs:
       - name: Configure engine (gn)
         working-directory: flutter/engine/src
         run: |
-          echo "GN config for ${{ matrix.mode }}"
-          ./flutter/tools/gn \
+          echo "=== Debug info ==="
+          pwd
+          ls flutter/tools/gn
+          which gn
+          gn --version
+          echo ""
+          echo "=== Running flutter/tools/gn for ${{ matrix.mode }} ==="
+          flutter/tools/gn \
             --target-os linux \
             --linux-cpu loong64 \
             --runtime-mode ${{ matrix.mode }} \
@@ -193,6 +199,9 @@ jobs:
             --enable-fontconfig \
             --no-goma \
             --no-stripped
+          echo ""
+          echo "=== GN exit code: $? ==="
+          ls out/build/args.gn 2>/dev/null && echo "args.gn exists" || echo "NO args.gn!"
 
       - name: Build engine archives (ninja)
         working-directory: flutter/engine/src
