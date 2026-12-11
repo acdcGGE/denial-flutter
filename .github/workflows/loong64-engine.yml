@@ -335,14 +335,16 @@ jobs:
           mkdir -p "$TP/icu/flutter"
           [ -f "$TP/icu/flutter/icudtl.dat" ] || cp -f "$L/icu/flutter/icudtl.dat" "$TP/icu/flutter/icudtl.dat"
 
-          # host toolchain expects this sysroot dir; use host libs
+          # host toolchain must NOT use the downloaded bullseye sysroot:
+          # its libstdc++ 10 lacks std::bit_cast, which dart's globals.h
+          # requires. build.sh points this sysroot at the host /usr instead.
           HOST_SYSROOT=../build/linux/debian_bullseye_amd64-sysroot
-          if [ ! -d "$HOST_SYSROOT" ]; then
-            mkdir -p "$HOST_SYSROOT"
-            ln -sfn /usr "$HOST_SYSROOT/usr"
-            ln -sfn /lib "$HOST_SYSROOT/lib"
-            ln -sfn /lib64 "$HOST_SYSROOT/lib64"
-          fi
+          rm -rf "$HOST_SYSROOT"
+          mkdir -p "$HOST_SYSROOT"
+          ln -sfn /usr "$HOST_SYSROOT/usr"
+          ln -sfn /lib "$HOST_SYSROOT/lib"
+          ln -sfn /lib64 "$HOST_SYSROOT/lib64"
+          ls -l "$HOST_SYSROOT"
 
           echo "=== verification ==="
           ls "$TP/icu/BUILD.gn" "$TP/swiftshader/BUILD.gn" "$TP/angle/BUILD.gn" "$TP/zlib/BUILD.gn"
