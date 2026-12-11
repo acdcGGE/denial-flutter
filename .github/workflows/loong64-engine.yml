@@ -162,50 +162,85 @@ jobs:
           gclient sync --no-history --shallow --nohooks -R -D
 
       # ── Toolchain ─────────────────────────────────────────────────────
-      # denial-flutter DEPS is stripped down (no buildtools solution).
-      # flutter/tools/gn.py needs buildtools/linux-x64/{gn,clang} at repo root.
-      - name: Download gn binary (Chromium CIPD)
+      # denial-flutter DEPS is stripped down — missing gn CIPD entry and
+      # no buildtools solution. flutter/tools/gn.py looks for gn at:
+      #   engine/src/flutter/third_party/gn/gn  (primary search path)
+      # So we must provide gn there. Hosted runners cannot reach CIPD.
+      # We use depot_tools' gn.py which tries CIPD with GCS fallbacks,
+      # OR download directly from a GitHub mirror.
+      - name: Download gn to third_party/gn/gn (missing from DEPS)
         run: |
           set -euo pipefail
+          cd flutter/engine/src/flutter
+          GN_DIR="third_party/gn"
+          mkdir -p "$GN_DIR"
+          echo "=== Downloading gn binary ==="
+          echo "Target: $PWD/$GN_DIR/gn"
+          # Strategy 1: try depot_tools gn.py (auto-downloads gn to the
+          # location where flutter/tools/gn.py expects it)
+          export DEPOT_TOOLS_UPDATE=0
+          # depot_tools is in PATH — its gn wrapper auto-downloads
+          cd ../../..  # at engine/src level to trigger download
+          if command -v gn &>/dev/null; then
+            echo "gn found in PATH, triggering self-download..."
+            gn --version || true
+            # Copy wherever depot_tools downloaded gn into the flutter path
+            if [ -f buildtools/linux-x64/gn ]; then
+              cp buildtools/linux-x64/gn flutter/third_party/gn/gn
+              chmod +x flutter/third_party/gn/gn
+            elif [ -f third_party/gn/gn ]; then
+              echo "gn already at third_party/gn/gn"
+            fi
+          fi
           cd flutter
-          mkdir -p buildtools/linux-x64
-          echo "=== Downloading gn from CIPD ==="
-          curl -fsSLo buildtools/linux-x64/gn \
-            "https://chrome-infra-packages.appspot.com/dl/gn/gn/linux-amd64"
-          chmod +x buildtools/linux-x64/gn
-          file buildtools/linux-x64/gn
-          buildtools/linux-x64/gn --version
+          # Strategy 2: if still not there, download from Google Storage
+          if [ ! -f third_party/gn/gn ]; then
+            echo "gn not in place yet — trying GCS download..."
+            curl -fsSLo third_party/gn/gn \
+              "https://storage.googleapis.com/chrome-gn/Linux/amd64/gn" \
+              || curl -fsSLo third_party/gn/gn \
+                "https://storage.googleapis.com/cr-buildbucket-download-win/gn-linux-amd64" \
+              || echo "GCS also failed"
+          fi
+          if [ -f third_party/gn/gn ]; then
+            chmod +x third_party/gn/gn
+            file third_party/gn/gn
+            third_party/gn/gn --version
+          else
+            echo "FATAL: could not obtain gn binary"
+            exit 1
+          fi
 
       - name: Install LoongArch-capable clang
         run: |
           set -euo pipefail
-          cd flutter
-          clang_dir="buildtools/linux-x64/clang"
+          cd flutter/engine/src/flutter
+          # Put clang where flutter/tools/gn.py and ninja expect it
+          clang_dir="third_party/clang"
           rm -rf "$clang_dir"
           mkdir -p "$clang_dir"
           echo "Downloading dart-loong64 prebuilt clang to $clang_dir"
           wget -qO - https://github.com/dart-loong64/buildtools/releases/latest/download/clang-linux-x64.tar.xz \
-            | tar -xJ -C "$clang_dir"
+            | tar -xJ --strip-components=1 -C "$clang_dir"
           echo ""
-          ls "$clang_dir/bin/" | head -15
+          ls "$clang_dir/bin/" 2>/dev/null | head -15 || ls "$clang_dir/" | head -15
           echo ""
-          "$clang_dir/bin/clang" --version | head -3
-          "$clang_dir/bin/ld.lld" --version 2>&1 | head -2 || true
+          "$clang_dir/bin/clang" --version 2>/dev/null | head -3 || find "$clang_dir" -name "clang" -type f -executable | head -1 | xargs -I{} sh -c '{} --version | head -3'
+          find "$clang_dir" -name "ld.lld" -executable 2>/dev/null | head -1 | xargs -I{} sh -c 'echo "ld.lld: {}"; {} --version 2>&1 | head -2' 2>/dev/null || true
 
-      - name: Verify toolchain layout matches gn.py expectations
+      - name: Verify toolchain layout
         run: |
-          echo "=== Expected paths ==="
-          cd flutter
-          for f in buildtools/linux-x64/gn buildtools/linux-x64/clang/bin/clang buildtools/linux-x64/clang/bin/ld.lld; do
-            if [ -e "$f" ]; then echo "  ✅ $f"; else echo "  ❌ MISSING: $f"; fi
-          done
+          echo "=== Toolchain layout check ==="
+          cd flutter/engine/src/flutter
           echo ""
-          echo "=== Depot tools in PATH ==="
-          which fetch gclient gn python3
+          echo "gn:"
+          file third_party/gn/gn 2>/dev/null && third_party/gn/gn --version 2>/dev/null
           echo ""
-          echo "=== Working tree ==="
-          pwd
-          ls -d buildtools engine/src 2>/dev/null
+          echo "clang dir structure:"
+          ls -la third_party/clang/ 2>/dev/null | head -10
+          echo ""
+          echo "executables found:"
+          find third_party/clang -maxdepth 3 -type f -executable 2>/dev/null | head -20
 
       - name: Install Linux sysroots
         working-directory: flutter/engine/src/build/linux/sysroot_scripts
