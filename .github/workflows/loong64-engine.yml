@@ -17,7 +17,7 @@ on:
       flutter-ref:
         description: "Flutter repo ref (commit or branch)"
         required: false
-        default: "${{ github.sha }}"
+        default: "loong64-cross-build"
       runtime-mode:
         description: "Build mode: release, profile, debug, or all"
         required: false
@@ -96,8 +96,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p flutter
-          ref="${{ inputs.flutter-ref || github.sha }}"
-          echo "Cloning $ref from denial-flutter"
+          # For workflow_dispatch use input; for push events use current commit
+          ref="${{ github.event_name == 'workflow_dispatch' && inputs.flutter-ref || github.sha }}"
+          echo "Using flutter ref: $ref"
           git clone --depth 1 --branch "$ref" https://github.com/acdcGGE/denial-flutter.git flutter
           cd flutter
           if ! git cat-file -t "$ref" 2>/dev/null | grep -q commit; then
