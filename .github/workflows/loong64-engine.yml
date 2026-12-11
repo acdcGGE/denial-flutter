@@ -190,32 +190,34 @@ jobs:
         run: |
           set -euo pipefail
           cd flutter/engine/src/flutter
-          # Put clang where flutter/tools/gn.py and ninja expect it
-          clang_dir="third_party/clang"
+          # flutter/tools/gn.py sets buildtools_path='//flutter/buildtools'
+          # so clang must be at buildtools/linux-x64/clang/
+          clang_dir="buildtools/linux-x64/clang"
+          mkdir -p buildtools/linux-x64  # parent dir (cleanup step only removed clang subdir)
           rm -rf "$clang_dir"
           mkdir -p "$clang_dir"
           echo "Downloading dart-loong64 prebuilt clang to $clang_dir"
           wget -qO - https://github.com/dart-loong64/buildtools/releases/latest/download/clang-linux-x64.tar.xz \
-            | tar -xJ --strip-components=1 -C "$clang_dir"
+            | tar -xJ -C "$clang_dir" --strip-components=1
           echo ""
           ls "$clang_dir/bin/" 2>/dev/null | head -15 || ls "$clang_dir/" | head -15
           echo ""
           "$clang_dir/bin/clang" --version 2>/dev/null | head -3 || find "$clang_dir" -name "clang" -type f -executable | head -1 | xargs -I{} sh -c '{} --version | head -3'
           find "$clang_dir" -name "ld.lld" -executable 2>/dev/null | head -1 | xargs -I{} sh -c 'echo "ld.lld: {}"; {} --version 2>&1 | head -2' 2>/dev/null || true
 
-      - name: Verify toolchain layout
+      - name: Verify toolchain layout matches gn.py expectations
         run: |
-          echo "=== Toolchain layout check ==="
+          echo "=== Expected paths ==="
           cd flutter/engine/src/flutter
+          for f in third_party/gn/gn buildtools/linux-x64/clang buildtools/linux-x64/clang/bin/clang; do
+            if [ -e "$f" ]; then echo "  ✅ $f"; else echo "  ❌ MISSING: $f"; fi
+          done
           echo ""
-          echo "gn:"
-          file third_party/gn/gn 2>/dev/null && third_party/gn/gn --version 2>/dev/null
+          echo "gn version:"
+          third_party/gn/gn --version
           echo ""
-          echo "clang dir structure:"
-          ls -la third_party/clang/ 2>/dev/null | head -10
-          echo ""
-          echo "executables found:"
-          find third_party/clang -maxdepth 3 -type f -executable 2>/dev/null | head -20
+          echo "clang dir:"
+          ls -d buildtools/linux-x64/clang/*/ 2>/dev/null || ls buildtools/linux-x64/clang/ | head -5
 
       - name: Install Linux sysroots
         working-directory: flutter/engine/src/build/linux/sysroot_scripts
@@ -227,13 +229,22 @@ jobs:
       - name: Configure engine (gn)
         working-directory: flutter/engine/src
         run: |
-          echo "=== Debug info ==="
+          set +e  # don't fail on error so we can show full output
+          echo "=== Environment & Paths ==="
           pwd
-          ls flutter/tools/gn
-          which gn
-          gn --version
+          echo "PATH=$PATH"
           echo ""
-          echo "=== Running flutter/tools/gn for ${{ matrix.mode }} ==="
+          echo "=== gn checks ==="
+          for p in flutter/tools/gn third_party/gn/gn buildtools/linux-x64/gn third_party/gn/gn; do
+            if [ -e "$p" ]; then echo "  ✅ $p exists ($(file $p | head -1))"; else echo "  ❌ $p MISSING"; fi
+          done
+          echo ""
+          echo "=== clang checks ==="
+          for p in flutter/third_party/clang third_party/clang buildtools/linux-x64/clang; do
+            if [ -d "$p" ]; then echo "  ✅ $p"; ls "$p/" | head -3; else echo "  ❌ $p MISSING"; fi
+          done
+          echo ""
+          echo "=== Running flutter/tools/gn (all output below) ==="
           flutter/tools/gn \
             --target-os linux \
             --linux-cpu loong64 \
@@ -244,10 +255,14 @@ jobs:
             --no-enable-unittests \
             --enable-fontconfig \
             --no-goma \
-            --no-stripped
+            --no-stripped \
+            2>&1 | tee /tmp/gn-run.log
+          EXIT_CODE=${PIPESTATUS[0]}
           echo ""
-          echo "=== GN exit code: $? ==="
-          ls out/build/args.gn 2>/dev/null && echo "args.gn exists" || echo "NO args.gn!"
+          echo "=== GN exit code: $EXIT_CODE ==="
+          echo ""
+          ls out/build/args.gn 2>/dev/null && echo "args.gn exists ✅" || echo "NO args.gn! ❌"
+          exit $EXIT_CODE
 
       - name: Build engine archives (ninja)
         working-directory: flutter/engine/src
