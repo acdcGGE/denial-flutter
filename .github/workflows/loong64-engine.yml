@@ -159,6 +159,15 @@ jobs:
                   "  'engine/src/flutter/third_party/vulkan-deps/vulkan-loader/src':"
                   " 'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Loader@"
                   "ddaf5c7c2302b07ef2385727c9a54b073ebb563e',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/vulkan-tools/src':"
+                  " 'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Tools@"
+                  "b7ae55b37cda76d16368c302f37cb0c7ea2f8409',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/vulkan-utility-libraries/src':"
+                  " 'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Utility-Libraries@"
+                  "8183a0b86632bf1107553eab1e69d7b85d455477',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/vulkan-validation-layers/src':"
+                  " 'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-ValidationLayers@"
+                  "9a47aeb53821f5fe54b715fa9fc9d74b66077c46',\n"
                   "})\n"
               )
           open(p, 'w').write(c)
