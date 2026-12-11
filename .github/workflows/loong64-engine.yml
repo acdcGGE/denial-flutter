@@ -229,22 +229,19 @@ jobs:
       - name: Configure engine (gn)
         working-directory: flutter/engine/src
         run: |
-          set +e  # don't fail on error so we can show full output
-          echo "=== Environment & Paths ==="
-          pwd
-          echo "PATH=$PATH"
-          echo ""
+          set +e
           echo "=== gn checks ==="
-          for p in flutter/tools/gn third_party/gn/gn buildtools/linux-x64/gn third_party/gn/gn; do
-            if [ -e "$p" ]; then echo "  ✅ $p exists ($(file $p | head -1))"; else echo "  ❌ $p MISSING"; fi
+          for p in flutter/tools/gn flutter/third_party/gn/gn flutter/buildtools/linux-x64/gn; do
+            if [ -e "$p" ]; then echo "  ✅ $p exists"; else echo "  ❌ $p MISSING"; fi
           done
           echo ""
           echo "=== clang checks ==="
-          for p in flutter/third_party/clang third_party/clang buildtools/linux-x64/clang; do
-            if [ -d "$p" ]; then echo "  ✅ $p"; ls "$p/" | head -3; else echo "  ❌ $p MISSING"; fi
+          for p in flutter/buildtools/linux-x64/clang flutter/buildtools/linux-x64/clang/bin/clang; do
+            if [ -e "$p" ]; then echo "  ✅ $p exists"; else echo "  ❌ $p MISSING"; fi
           done
           echo ""
-          echo "=== Running flutter/tools/gn (all output below) ==="
+          echo "=== Running flutter/tools/gn ==="
+          echo "Logs saved to /tmp/gn.log for artifact upload"
           flutter/tools/gn \
             --target-os linux \
             --linux-cpu loong64 \
@@ -256,13 +253,27 @@ jobs:
             --enable-fontconfig \
             --no-goma \
             --no-stripped \
-            2>&1 | tee /tmp/gn-run.log
-          EXIT_CODE=${PIPESTATUS[0]}
+            > /tmp/gn.log 2>&1
+          EXIT_CODE=$?
           echo ""
-          echo "=== GN exit code: $EXIT_CODE ==="
+          echo "=== GN EXIT CODE: $EXIT_CODE ==="
           echo ""
-          ls out/build/args.gn 2>/dev/null && echo "args.gn exists ✅" || echo "NO args.gn! ❌"
+          echo "=== GN LOG (first 80 lines) ==="
+          head -80 /tmp/gn.log
+          echo ""
+          echo "=== GN LOG (last 80 lines) ==="
+          tail -80 /tmp/gn.log
+          echo ""
           exit $EXIT_CODE
+
+      - name: Upload GN debug log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gn-debug-${{ matrix.mode }}
+          path: /tmp/gn.log
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Build engine archives (ninja)
         working-directory: flutter/engine/src
