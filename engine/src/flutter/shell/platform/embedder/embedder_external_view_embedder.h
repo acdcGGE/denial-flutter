@@ -106,6 +106,10 @@ class EmbedderExternalViewEmbedder final : public ExternalViewEmbedder {
   bool DenialLayeredComposition() const override;
   int64_t DenialRegisterCut(std::unique_ptr<EmbeddedViewParams> params,
                             DenialCutEntry entry) override;
+  int64_t DenialMaybeBreakSlice(const DlRect& device_bounds,
+                                bool can_split,
+                                size_t state_depth,
+                                int64_t* after_cut_slot) override;
   // Only texture-only frames are layered: once a view has drawn the same tree
   // for kDenialLayeredBuildStreak texture-only frames, one layered build
   // retains its entries, and the following texture-only frames recompose
@@ -188,6 +192,52 @@ class EmbedderExternalViewEmbedder final : public ExternalViewEmbedder {
     // The group opacity the blits draw at; the raster holds the picture
     // opaque.
     DlScalar opacity = 1;
+    // True when storage holds a small uniform opaque RGB tile stretched over
+    // a solid-color rectangle (never needs settling to a full-size raster).
+    bool solid = false;
+    // True when the placed raster is 1:1 scale and integer-pixel aligned with
+    // the destination, so it is already pixel-sharp without settling.
+    bool exact = false;
+  };
+
+  // One retained picture inside a rigidly-moving slice group, positioned in
+  // the group's anchor-picture coordinate space.
+  struct DenialGroupItem {
+    sk_sp<DisplayList> picture;
+    DlMatrix relative_matrix;
+    DlScalar opacity = 1;
+    std::vector<DenialBakedClip> baked;
+  };
+
+  // The retained picture group a slice drew, its target-from-anchor matrix,
+  // group opacity, shared frame-space clip, and anchor-space bounds; empty
+  // `items` when the slice drew anything else.
+  struct DenialPictureGroup {
+    std::vector<DenialGroupItem> items;
+    DlMatrix matrix;
+    DlScalar opacity = 1;
+    std::optional<DlRect> clip;
+    DlRect bounds;
+
+    bool empty() const { return items.empty(); }
+    void Clear() { *this = DenialPictureGroup{}; }
+  };
+
+  // A slice captured into Stagecraft direct-draw primitives (shapes, filled
+  // paths, images, glyphs) that bypass Impeller offscreen slice rendering.
+  struct DenialDirectSlice {
+    std::vector<DenialFlutterDirectShape> shapes;
+    std::vector<DenialFlutterDirectGradStop> grad_stops;
+    std::vector<DenialFlutterDirectClip> clips;
+    std::vector<std::array<float, 4>> edges;
+    std::vector<DenialFlutterDirectTexQuad> tex_quads;
+    std::vector<DenialFlutterDirectStep> steps;
+    // Retained Impeller textures borrowed zero-copy by Stagecraft.
+    std::vector<std::shared_ptr<impeller::Texture>> textures;
+    // Parallel C descriptors populated on stage (pointers refer into this
+    // struct's vectors and textures).
+    std::vector<DenialFlutterDirectImage> image_descs;
+    DenialFlutterDirectSlice raw = {};
   };
 
   // One retained engine-rendered slice of a Denial output view. `rects` are
@@ -202,13 +252,17 @@ class EmbedderExternalViewEmbedder final : public ExternalViewEmbedder {
     bool msaa = false;
     std::vector<DlIRect> rects;
     DenialSliceStorage storage;
-    // The sole picture the last build drew, its target-from-picture matrix
-    // and group opacity; null when the slice drew anything else.
-    sk_sp<DisplayList> picture;
-    DlMatrix picture_matrix;
-    DlScalar picture_opacity = 1;
-    std::vector<DenialBakedClip> picture_clips;
+    // Present when this slice is rendered directly by Stagecraft (no offscreen
+    // `storage` allocated or rasterized).
+    std::optional<DenialDirectSlice> direct;
+    // The retained picture group the last build drew; empty when the slice
+    // drew anything else.
+    DenialPictureGroup group;
     std::optional<DenialPlacement> placement;
+    // Packed 0x00RRGGBB stored in `storage` when `placement->solid` is true.
+    std::optional<uint32_t> solid_rgb;
+    // Consecutive stationary frames while placed at a non-exact transform.
+    uint8_t placed_still_frames = 0;
   };
 
   // A frozen glass material's frost, copied once into slice storage the
@@ -322,6 +376,29 @@ class EmbedderExternalViewEmbedder final : public ExternalViewEmbedder {
   DenialOutputMode denial_output_mode_ = DenialOutputMode::kDirect;
   const void* denial_frame_tree_ = nullptr;
   int64_t denial_next_cut_ = 0;
+  uint32_t denial_preroll_open_materials_ = 0;
+  struct DenialSliceSplitState {
+    bool split = false;
+    uint32_t splits = 0;
+    int64_t* last_large_after_cut = nullptr;
+    size_t last_large_depth = 0;
+    bool last_large_full_frame = false;
+
+    void SetLastLarge(int64_t* after_cut, size_t depth, bool full_frame) {
+      last_large_after_cut = after_cut;
+      last_large_depth = depth;
+      last_large_full_frame = full_frame;
+    }
+
+    void ClearLastLarge() { SetLastLarge(nullptr, 0, false); }
+
+    void Reset() {
+      split = false;
+      splits = 0;
+      ClearLastLarge();
+    }
+  };
+  DenialSliceSplitState denial_slice_split_;
   std::unordered_map<int64_t, DenialCutEntry> denial_cuts_;
   std::unordered_map<int64_t, DenialViewSlices> denial_slices_;
   std::shared_ptr<TextureRegistry> denial_texture_registry_;
@@ -392,7 +469,41 @@ class EmbedderExternalViewEmbedder final : public ExternalViewEmbedder {
     fml::TimeDelta recompose_max;
   };
   const bool denial_layered_audit_enabled_;
+  const bool denial_direct_draw_enabled_;
+  const bool denial_direct_audit_enabled_;
   std::unordered_map<int64_t, DenialLayeredAudit> denial_layered_audits_;
+
+  struct DenialDirectAudit {
+    fml::TimePoint last_report;
+    bool initialized = false;
+    uint64_t frames = 0;
+    uint64_t total_slices = 0;
+    uint64_t direct_slices = 0;
+    uint64_t direct_reused = 0;
+    uint64_t direct_shapes = 0;
+    uint64_t direct_tex_quads = 0;
+    uint64_t fallback_slices = 0;
+    std::unordered_map<std::string, uint64_t> fallback_reasons;
+
+    void RecordDirect(const DenialDirectSlice& slice, bool reused) {
+      ++total_slices;
+      ++direct_slices;
+      if (reused) {
+        ++direct_reused;
+      }
+      direct_shapes += slice.shapes.size();
+      direct_tex_quads += slice.tex_quads.size();
+    }
+
+    void RecordFallback(const char* reason) {
+      ++total_slices;
+      ++fallback_slices;
+      ++fallback_reasons[reason ? reason : "unknown"];
+    }
+  };
+  DenialDirectAudit denial_direct_audit_;
+  void DenialMaybeLogDirectAudit();
+
   // Returns the counters for the frame being submitted, logging and
   // restarting the interval first when a second has passed, or nullptr when
   // the audit is off.
