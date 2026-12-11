@@ -322,6 +322,15 @@ jobs:
           # flutter sources reference third_party/icu/source, upstream repo is icu4c/source
           ln -sfn icu4c/source "$TP/icu/source"
 
+          # Some targets (e.g. lib/ui/text) include ICU as
+          # "third_party/icu/source/common/unicode/ustring.h" without adding
+          # source/common to their include path. The nested includes of those
+          # headers ("unicode/utypes.h" -> "unicode/platform.h") would then be
+          # resolved from the sysroot's older ICU, mixing header versions and
+          # failing on U_LIFETIME_BOUND. Exposing the bundled unicode dir on
+          # the global -I (third_party) keeps the whole tree consistent.
+          ln -sfn icu/source/common/unicode "$TP/unicode"
+
           # BUILD.gn files missing from upstream third_party mirrors
           if [ -d "$L/third_party_gn" ]; then
             cd "$L/third_party_gn"
