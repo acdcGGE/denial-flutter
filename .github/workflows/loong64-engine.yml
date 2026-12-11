@@ -8,10 +8,6 @@ on:
     branches:
       - loong64-cross-build
       - denial/*
-    paths:
-      - '.github/workflows/loong64-engine.yml'
-      - 'DEPS'
-      - 'engine/**'
   workflow_dispatch:
     inputs:
       flutter-ref:
