@@ -273,63 +273,62 @@ jobs:
           python3 install-sysroot.py --arch=loong64
 
       # ── Stubs for third_party packages stripped from denial's DEPS ─────
-      # denial-flutter's minimal DEPS drops angle / libcxx / libcxxabi /
-      # ocmock / swiftshader, but engine BUILD.gn files reference their
-      # targets unconditionally during GN resolution. Provide minimal stubs
-      # (none of these are needed for the linux-loong64 release archives).
-      - name: Create stubs for stripped third_party packages
+      # Ported from denial contrib/loong64/build.sh:
+      # upstream GitHub mirrors of third_party repos lack the GN build files
+      # that only exist in Flutter's internal mirror. The fork ships them
+      # under engine/src/flutter/loong64/.
+      - name: Apply loong64 third_party support files
         run: |
-          python3 - <<'PY'
-          import os
-          base = 'flutter/engine/src/flutter/third_party'
-          files = {
-            'swiftshader/BUILD.gn': '''# Stub for swiftshader (removed from DEPS, not needed for release builds).
-          source_set("swiftshader") {
-            sources = []
-            include_dirs = [ "." ]
-          }
-          config("swiftshader_config") {
-            cflags = []
-          }
-          source_set("swiftshader_libvulkan_static") {
-            sources = []
-          }
-          ''',
-            'swiftshader/src/BUILD.gn': 'group("src") {}\n',
-            'swiftshader/src/Vulkan/BUILD.gn': 'source_set("swiftshader_libvulkan_static") {\n  sources = []\n}\n',
-            'swiftshader/src/OpenGL/BUILD.gn': 'source_set("swiftshader_libGLESv2_static") {\n  sources = []\n}\n',
-            'swiftshader/src/common/BUILD.gn': 'source_set("swiftshader_common") {\n  sources = []\n}\n',
-            'angle/BUILD.gn': '''# Stub: angle removed from DEPS, not needed for Linux release
-          source_set("angle") {
-            sources = []
-          }
-          source_set("libEGL_static") {
-            sources = []
-          }
-          source_set("libGLESv2_static") {
-            sources = []
-          }
-          source_set("libANGLE_static") {
-            sources = []
-          }
-          config("external_config") {
-          }
-          source_set("gl_prototypes") {
-            sources = []
-          }
-          ''',
-            'libcxx/BUILD.gn': 'config("libcxx_config") {\n}\n\nsource_set("libcxx") {\n  sources = []\n}\n',
-            'libcxxabi/BUILD.gn': 'config("libcxxabi_config") {\n}\n',
-            'ocmock/BUILD.gn': 'source_set("ocmock") {\n  sources = []\n}\n',
-          }
-          for rel, content in files.items():
-              p = os.path.join(base, rel)
-              os.makedirs(os.path.dirname(p), exist_ok=True)
-              if not os.path.exists(p):
-                  open(p, 'w').write(content)
-                  print('created', p)
-          PY
-          ls flutter/engine/src/flutter/third_party/swiftshader/src/Vulkan/BUILD.gn
+          set -euo pipefail
+          cd flutter/engine/src/flutter
+          TP=third_party
+          L=loong64
+
+          # flutter sources reference third_party/icu/source, upstream repo is icu4c/source
+          ln -sfn icu4c/source "$TP/icu/source"
+
+          # BUILD.gn files missing from upstream third_party mirrors
+          if [ -d "$L/third_party_gn" ]; then
+            cd "$L/third_party_gn"
+            while IFS= read -r f; do
+              mkdir -p "../../$TP/$(dirname "$f")"
+              cp -f "$f" "../../$TP/$f"
+            done < <(find . -name BUILD.gn)
+            [ -f flatbuffers/copy_flatc.py ] && cp -f flatbuffers/copy_flatc.py "../../$TP/flatbuffers/"
+            cd ../..
+          fi
+
+          # arch-recognition source files (e.g. boringssl target.h for loongarch64)
+          if [ -d "$L/third_party_files" ]; then
+            cd "$L/third_party_files"
+            while IFS= read -r f; do
+              mkdir -p "../../$TP/$(dirname "$f")"
+              cp -f "$f" "../../$TP/$f"
+            done < <(find . -type f)
+            cd ../..
+          fi
+
+          # swiftshader triggers LLVM asserts on loong64 and is test-only
+          if [ -d "$L/third_party_stubs/swiftshader" ]; then
+            rm -rf "$TP/swiftshader"
+            cp -a "$L/third_party_stubs/swiftshader" "$TP/swiftshader"
+          fi
+
+          # icudtl.dat shipped with the loong64 support dir
+          mkdir -p "$TP/icu/flutter"
+          [ -f "$TP/icu/flutter/icudtl.dat" ] || cp -f "$L/icu/flutter/icudtl.dat" "$TP/icu/flutter/icudtl.dat"
+
+          # host toolchain expects this sysroot dir; use host libs
+          HOST_SYSROOT=../build/linux/debian_bullseye_amd64-sysroot
+          if [ ! -d "$HOST_SYSROOT" ]; then
+            mkdir -p "$HOST_SYSROOT"
+            ln -sfn /usr "$HOST_SYSROOT/usr"
+            ln -sfn /lib "$HOST_SYSROOT/lib"
+            ln -sfn /lib64 "$HOST_SYSROOT/lib64"
+          fi
+
+          echo "=== verification ==="
+          ls "$TP/icu/BUILD.gn" "$TP/swiftshader/BUILD.gn" "$TP/angle/BUILD.gn" "$TP/zlib/BUILD.gn"
 
       # ── GN + Ninja build ───────────────────────────────────────────────
       - name: Configure engine (gn)
