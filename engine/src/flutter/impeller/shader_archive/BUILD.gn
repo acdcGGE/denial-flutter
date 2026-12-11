@@ -42,6 +42,7 @@ impeller_component("shader_archiver") {
     ":shader_archive",
     "../base",
     "//flutter/fml",
+    "//flutter/fml:command_line",
   ]
 }
 

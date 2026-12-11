@@ -137,6 +137,7 @@ source_set("common") {
     ":display",
     ":platform_message_handler",
     ":snapshot_pixel_format",
+    "//flutter/display_list",
     "//flutter/shell/version",
     "//flutter/third_party/rapidjson",
     "//flutter/third_party/tonic",

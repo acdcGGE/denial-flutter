@@ -168,7 +168,10 @@ source_set("ui") {
   public_configs = [ "//flutter:config" ]
 
   public_deps = [
+    "//flutter/display_list",
+    "//flutter/fml",
     "//flutter/flow",
+    "//flutter/impeller",
     "//flutter/shell/common:display",
     "//flutter/shell/common:platform_message_handler",
     "//flutter/shell/common:snapshot_pixel_format",
@@ -178,6 +181,7 @@ source_set("ui") {
 
   deps = [
     "$dart_src/runtime/bin:common_embedder_dart_io",
+    "$dart_src/runtime:dart_api",
     "//flutter/assets",
     "//flutter/common",
     "//flutter/common/graphics",
