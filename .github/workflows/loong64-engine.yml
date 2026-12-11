@@ -130,6 +130,37 @@ jobs:
                   "'engine/src/flutter/third_party/dart/build/config/gclient_args.gni'\n"
                   "gclient_gn_args = ['checkout_llvm', 'build_devtools_from_sources']\n"
               )
+          # 3. restore vulkan-deps (shaderc / impellerc need spirv-tools etc.)
+          if 'vulkan-deps' not in c:
+              c += (
+                  "\n"
+                  "deps.update({\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps':"
+                  " 'https://chromium.googlesource.com/vulkan-deps@"
+                  "0582f446e54aa4ea389c89cd027067ee0f5459aa',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/glslang/src':"
+                  " 'https://flutter.googlesource.com/third_party/glslang@"
+                  "fdbdca9263a4c09dbfb4a51c76e3e9d9f52bc504',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/lunarg-vulkantools/src':"
+                  " 'https://chromium.googlesource.com/external/github.com/LunarG/VulkanTools@"
+                  "be9744eb74f522c6829c5e8d842cc29dce8259bd',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/spirv-cross/src':"
+                  " 'https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross@"
+                  "b8fcf307f1f347089e3c46eb4451d27f32ebc8d3',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/spirv-headers/src':"
+                  " 'https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Headers@"
+                  "c63848ecf2200425511319fd8bf2c17b751e501e',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/spirv-tools/src':"
+                  " 'https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Tools@"
+                  "58fe144fdc8847b303be51d4f8fcc9e7da17056e',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/vulkan-headers/src':"
+                  " 'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Headers@"
+                  "0307c70bfbf0646d56a604384b2a91525cefea15',\n"
+                  "  'engine/src/flutter/third_party/vulkan-deps/vulkan-loader/src':"
+                  " 'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Loader@"
+                  "ddaf5c7c2302b07ef2385727c9a54b073ebb563e',\n"
+                  "})\n"
+              )
           open(p, 'w').write(c)
           PY
           grep -n "depot_tools\|gclient_gn_args" flutter/DEPS | head
