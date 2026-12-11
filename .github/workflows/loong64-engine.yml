@@ -467,6 +467,10 @@ jobs:
         run: |
           set -euo pipefail
           echo "Building loong64 ${{ matrix.mode }}"
+          # impeller flatbuffers actions invoke ./clang_x64/flatc relative to
+          # the out dir; the flatc action drops the binary at out/build/flatc.
+          mkdir -p out/build/clang_x64
+          ln -sfn ../flatc out/build/clang_x64/flatc
           ninja -C out/build \
             "zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip" \
             "zip_archives/linux-loong64/font-subset.zip"
