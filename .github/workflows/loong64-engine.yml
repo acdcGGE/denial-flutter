@@ -191,25 +191,12 @@ jobs:
           du -sh .
           df -h .
 
-      # ── Apply patches ─────────────────────────────────────────────────
-      - name: Apply Flutter loong64 patches
-        run: |
-          set -euo pipefail
-          cd flutter
-          for patch in "$GITHUB_WORKSPACE/workflow-src/patches/flutter/"*.patch; do
-            echo "=== $(basename $patch) ==="
-            git apply --check "$patch" && git apply "$patch" || echo "(skip — already applied)"
-          done
-
-      - name: Apply Dart loong64 patches
-        run: |
-          set -euo pipefail
-          cd flutter/engine/src/flutter/third_party/dart
-          for patch in "$GITHUB_WORKSPACE/workflow-src/patches/dart/"*.patch; do
-            echo "=== $(basename $patch) ==="
-            git apply --check "$patch" && git apply "$patch" || echo "(skip — already applied)"
-          done
-
+      # NOTE: no flutter-ci patches are applied here. Branch loong64-cross-build
+      # already ships the LoongArch support (tools/gn --linux-cpu loong64,
+      # build/config/sysroot.gni loong64 branch, build/toolchain/linux
+      # clang_loong64). The flutter-ci patch set conflicts with it and its
+      # "build all gen snapshots" hunk instantiates arm/arm64 toolchains that
+      # fail sysroot resolution.
       - name: Sync patched dependencies + run hooks
         working-directory: flutter
         run: |
