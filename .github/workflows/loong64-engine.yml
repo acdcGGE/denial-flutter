@@ -363,6 +363,26 @@ jobs:
           cp -a include "$ANGLE/"
           ls -la "$ANGLE/include/GLES2/gl2ext.h" "$ANGLE/include/GLES3/gl3.h"
 
+      # Ported from build.sh ensure_tool_dart(): gclient's download_dart_sdk
+      # hook is gone with the stripped DEPS, but ninja's bootstrap_compile_platform
+      # needs an x64 host Dart SDK at third_party/dart/tools/sdks/dart-sdk.
+      - name: Install host Dart SDK for engine bootstrap
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/flutter/third_party/dart
+          if [ ! -x tools/sdks/dart-sdk/bin/dart ]; then
+            mkdir -p tools/sdks
+            url="https://storage.googleapis.com/dart-archive/channels/stable/release/3.13.4/sdk/dartsdk-linux-x64-release.zip"
+            mirror="https://storage.flutter-io.cn/dart-archive/channels/stable/release/3.13.4/sdk/dartsdk-linux-x64-release.zip"
+            echo "Downloading Dart SDK 3.13.4 (x64 host)"
+            curl -fL --retry 3 -o /tmp/dartsdk.zip "$url" || \
+              curl -fL --retry 3 -o /tmp/dartsdk.zip "$mirror"
+            unzip -q -o /tmp/dartsdk.zip -d tools/sdks
+          fi
+          tools/sdks/dart-sdk/bin/dart --version
+          echo "=== dart pub get (package_config.json, hooks are stripped) ==="
+          tools/sdks/dart-sdk/bin/dart pub get
+
       # ── GN + Ninja build ───────────────────────────────────────────────
       - name: Configure engine (gn)
         working-directory: flutter/engine/src
