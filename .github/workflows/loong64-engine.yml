@@ -91,20 +91,26 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p flutter
-          # For workflow_dispatch use input; for push events use current commit
+          # For workflow_dispatch use input; for push events use current commit SHA
           ref="${{ github.event_name == 'workflow_dispatch' && inputs.flutter-ref || github.sha }}"
           echo "Using flutter ref: $ref"
-          git clone --depth 1 --branch "$ref" https://github.com/acdcGGE/denial-flutter.git flutter
+          git clone --depth 1 https://github.com/acdcGGE/denial-flutter.git flutter
           cd flutter
-          if ! git cat-file -t "$ref" 2>/dev/null | grep -q commit; then
-            git fetch --depth 1 origin "$ref"
+          # Try checkout — works for branch names, tag names, or commit SHAs (after fetch)
+          if git cat-file -t "$ref" 2>/dev/null | grep -q commit; then
+            # It's a branch we got directly from clone
+            git checkout "$ref" || true
           fi
+          # Always fetch and detach to exactly the ref
+          git fetch --depth 1 origin "$ref" || true
           git checkout --detach "$ref"
           cd ..
           cp workflow-src/tooling/dot-gclient.py flutter/.gclient
           # Patch gitee depot_tools -> chromium official
           python3 -c 'p="flutter/DEPS"; c=open(p).read(); open(p,"w").write(c.replace("https://gitee.com/mirrors_chromium_googlesource/depot_tools@","https://chromium.googlesource.com/chromium/tools/depot_tools.git@"))'
           grep depot_tools flutter/DEPS
+          cd flutter && git rev-parse HEAD
+          cd ..
 
       # ── Gclient sync ──────────────────────────────────────────────────
       - name: Sync flutter engine sources (gclient)
