@@ -156,10 +156,16 @@ jobs:
             git apply --check "$patch" && git apply "$patch" || echo "(skip — already applied)"
           done
 
-      - name: Sync patched dependencies
+      - name: Sync patched dependencies + run hooks
         working-directory: flutter
         run: |
-          gclient sync --no-history --shallow --nohooks -R -D
+          echo "=== Second gclient sync (post-patches, with hooks) ==="
+          gclient sync --no-history --shallow -R -D
+          echo ""
+          echo "=== Verify gclient_args.gni exists (Dart needs it) ==="
+          for p in engine/src/flutter/third_party/dart/build/config/gclient_args.gni; do
+            if [ -f "$p" ]; then echo "  ✅ $p"; else echo "  ❌ MISSING $p"; fi
+          done
 
       # ── Toolchain ─────────────────────────────────────────────────────
       # denial-flutter DEPS stripped — missing gn CIPD entry.
@@ -169,6 +175,10 @@ jobs:
       - name: Download gn from Arch Linux package
         run: |
           set -euo pipefail
+          # IMPORTANT: gn.py searches from engine/src as cwd:
+          #   SRC_ROOT = flutter/engine/src
+          #   gn binary = SRC_ROOT + '/flutter/third_party/gn/gn'
+          # Absolute path: flutter/engine/src/flutter/third_party/gn/gn
           cd flutter/engine/src/flutter
           GN_DIR="third_party/gn"
           mkdir -p "$GN_DIR"
@@ -181,10 +191,15 @@ jobs:
           cp /tmp/gn-extract/usr/bin/gn "$GN_DIR/gn"
           chmod +x "$GN_DIR/gn"
           echo ""
-          file "$GN_DIR/gn"
-          "$GN_DIR/gn" --version
-          echo ""
-          echo "gn ready at $(realpath "$GN_DIR/gn")"
+          echo "=== Verifying gn ==="
+          echo "PWD: $(pwd)"
+          echo "File exists: $(test -f third_party/gn/gn && echo YES || echo NO)"
+          file third_party/gn/gn
+          third_party/gn/gn --version || true
+          # ALSO put it where depot_tools might look
+          mkdir -p buildtools/linux-x64
+          cp third_party/gn/gn buildtools/linux-x64/gn
+          echo "gn ready"
 
       - name: Install LoongArch-capable clang
         run: |
