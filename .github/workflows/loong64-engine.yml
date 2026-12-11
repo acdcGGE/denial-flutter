@@ -272,6 +272,65 @@ jobs:
           python3 install-sysroot.py --arch=amd64
           python3 install-sysroot.py --arch=loong64
 
+      # ── Stubs for third_party packages stripped from denial's DEPS ─────
+      # denial-flutter's minimal DEPS drops angle / libcxx / libcxxabi /
+      # ocmock / swiftshader, but engine BUILD.gn files reference their
+      # targets unconditionally during GN resolution. Provide minimal stubs
+      # (none of these are needed for the linux-loong64 release archives).
+      - name: Create stubs for stripped third_party packages
+        run: |
+          python3 - <<'PY'
+          import os
+          base = 'flutter/engine/src/flutter/third_party'
+          files = {
+            'swiftshader/BUILD.gn': '''# Stub for swiftshader (removed from DEPS, not needed for release builds).
+          source_set("swiftshader") {
+            sources = []
+            include_dirs = [ "." ]
+          }
+          config("swiftshader_config") {
+            cflags = []
+          }
+          source_set("swiftshader_libvulkan_static") {
+            sources = []
+          }
+          ''',
+            'swiftshader/src/BUILD.gn': 'group("src") {}\n',
+            'swiftshader/src/Vulkan/BUILD.gn': 'source_set("swiftshader_libvulkan_static") {\n  sources = []\n}\n',
+            'swiftshader/src/OpenGL/BUILD.gn': 'source_set("swiftshader_libGLESv2_static") {\n  sources = []\n}\n',
+            'swiftshader/src/common/BUILD.gn': 'source_set("swiftshader_common") {\n  sources = []\n}\n',
+            'angle/BUILD.gn': '''# Stub: angle removed from DEPS, not needed for Linux release
+          source_set("angle") {
+            sources = []
+          }
+          source_set("libEGL_static") {
+            sources = []
+          }
+          source_set("libGLESv2_static") {
+            sources = []
+          }
+          source_set("libANGLE_static") {
+            sources = []
+          }
+          config("external_config") {
+          }
+          source_set("gl_prototypes") {
+            sources = []
+          }
+          ''',
+            'libcxx/BUILD.gn': 'config("libcxx_config") {\n}\n\nsource_set("libcxx") {\n  sources = []\n}\n',
+            'libcxxabi/BUILD.gn': 'config("libcxxabi_config") {\n}\n',
+            'ocmock/BUILD.gn': 'source_set("ocmock") {\n  sources = []\n}\n',
+          }
+          for rel, content in files.items():
+              p = os.path.join(base, rel)
+              os.makedirs(os.path.dirname(p), exist_ok=True)
+              if not os.path.exists(p):
+                  open(p, 'w').write(content)
+                  print('created', p)
+          PY
+          ls flutter/engine/src/flutter/third_party/swiftshader/src/Vulkan/BUILD.gn
+
       # ── GN + Ninja build ───────────────────────────────────────────────
       - name: Configure engine (gn)
         working-directory: flutter/engine/src
