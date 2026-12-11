@@ -355,7 +355,7 @@ jobs:
           set -euo pipefail
           rm -rf /tmp/angle
           git clone --filter=blob:none --sparse --depth 1 \
-            https://chromium.googlesource.com/chromium/src/third_party/angle /tmp/angle
+            https://github.com/google/angle /tmp/angle
           cd /tmp/angle
           git sparse-checkout set include
           ANGLE="$GITHUB_WORKSPACE/flutter/engine/src/flutter/third_party/angle"
