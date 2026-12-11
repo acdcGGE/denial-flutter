@@ -322,30 +322,6 @@ jobs:
           # flutter sources reference third_party/icu/source, upstream repo is icu4c/source
           ln -sfn icu4c/source "$TP/icu/source"
 
-          # Some targets (e.g. lib/ui/text) include ICU as
-          # "third_party/icu/source/common/unicode/ustring.h" without adding
-          # source/common to their include path. The nested includes of those
-          # headers ("unicode/utypes.h" -> "unicode/platform.h") would then be
-          # resolved from the sysroot's older ICU, mixing header versions and
-          # failing on U_LIFETIME_BOUND. Exposing the bundled unicode dir on
-          # the global -I (third_party) keeps the whole tree consistent.
-          ln -sfn icu/source/common/unicode "$TP/unicode"
-
-          # The trixie loong64 sysroot ships libicu-dev 76 headers while the
-          # DEPS ICU is 80. A translation unit that reaches ICU through the
-          # sysroot would mix 76 (platform.h without U_LIFETIME_BOUND) with the
-          # bundled 80 headers and fail with "expected ')'" in ustring.h.
-          # Refresh the sysroot copies so every include path sees one version.
-          SYSROOT=../build/linux/debian_trixie_loong64-sysroot
-          if [ -d "$SYSROOT/usr/include/unicode" ]; then
-            cp -af "$TP/icu/source/common/unicode/." "$SYSROOT/usr/include/unicode/"
-            if [ -d "$TP/icu/source/i18n/unicode" ]; then
-              cp -af "$TP/icu/source/i18n/unicode/." "$SYSROOT/usr/include/unicode/"
-            fi
-            echo -n "sysroot ICU headers now: "
-            grep -m1 'U_ICU_VERSION "' "$SYSROOT/usr/include/unicode/uvernum.h"
-          fi
-
           # BUILD.gn files missing from upstream third_party mirrors
           if [ -d "$L/third_party_gn" ]; then
             cd "$L/third_party_gn"
@@ -471,6 +447,43 @@ jobs:
               open(p, 'w').write(c)
           print('pango fallback applied:', guard in open(p).read())
           PY
+
+      # ICU renames every entry point per major version, so the header version
+      # must match the libicu that gets linked. The bundled DEPS ICU is 80 while
+      # the loong64 sysroot ships 76 and the x64 host has 74: including the
+      # bundled headers breaks the host tools at runtime
+      # (undefined symbol udata_setCommonData_80). Consume ICU through
+      # <unicode/...> so each toolchain resolves its own sysroot headers.
+      - name: Point ICU includes at the toolchain sysroot
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/flutter
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          files = [
+              'lib/ui/text/paragraph_builder.cc',
+              'txt/src/txt/paragraph_builder.cc',
+              'fml/icu_util.cc',
+          ]
+          pattern = re.compile(
+              r'#include "third_party/icu/source/(?:common|i18n)/unicode/([\w.]+)"')
+
+          def rewrite(match):
+              return '#include <unicode/%s>' % match.group(1)
+
+          for name in files:
+              path = pathlib.Path(name)
+              source = path.read_text()
+              updated = pattern.sub(rewrite, source)
+              if updated != source:
+                  path.write_text(updated)
+              print(name, 'rewritten' if updated != source else 'unchanged')
+          PY
+          echo "remaining in-tree ICU includes in those files:"
+          grep -rn "third_party/icu" lib/ui/text/paragraph_builder.cc \
+            txt/src/txt/paragraph_builder.cc fml/icu_util.cc || echo "  none"
 
       # ── GN + Ninja build ───────────────────────────────────────────────
       - name: Configure engine (gn)

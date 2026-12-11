@@ -384,7 +384,13 @@ config("compiler") {
       ldflags += [ "-Wl,-z,defs" ]
     } else if (current_os == "linux" && target_cpu == "loong64") {
       # For loong64: allow unresolved symbols - ld-linux provides __tls_get_addr.
-      ldflags += [ "-Wl,--unresolved-symbols=ignore-in-object-files" ]
+      ldflags += [
+        "-Wl,--unresolved-symbols=ignore-in-object-files",
+        # Sysroot libraries (e.g. libicui18n.so) may reference symbols provided
+        # by a newer libstdc++ than the sysroot ships (`__cxa_call_terminate`).
+        # Let the runtime loader resolve those instead of failing the link.
+        "-Wl,--allow-shlib-undefined",
+      ]
     }
   }
 

@@ -54,10 +54,12 @@ group("icu") {
 }
 
 # Config used by fml and other targets that only include ICU headers.
-# Critical: include_dirs must come BEFORE --sysroot so that clang finds
-# the bundled platform.h (with U_LIFETIME_BOUND defined) instead of
-# the sysroot's older ICU headers.
+# The bundled upstream headers are ICU 80 while each toolchain's sysroot ships
+# its own prebuilt libicu (76 for the loong64 sysroot, 74 on the x64 host).
+# ICU renames every entry point per version, so mixing bundled headers with the
+# sysroot library breaks the host tools at runtime (udata_setCommonData_80) and
+# the target link. Consumers therefore include <unicode/...> and resolve the
+# headers from their own sysroot.
 config("icu_config") {
   defines = [ "U_ENABLE_DYNAMIC_LOADING=0" ]
-  include_dirs = [ "source/common", "source/i18n" ]
 }
