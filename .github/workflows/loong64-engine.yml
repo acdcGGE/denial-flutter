@@ -412,6 +412,19 @@ jobs:
           echo "=== dart pub get (package_config.json, hooks are stripped) ==="
           tools/sdks/dart-sdk/bin/dart pub get
 
+      # The CI loong64 sysroot's libstdc++ headers don't export the C99 spellings
+      # (std::cosf, std::sinf, ...) that impeller uses; the device rootfs used by
+      # local builds does. Rewrite to the global C names (identical semantics).
+      - name: Normalize std::<name>f math calls for sysroot libstdc++
+        run: |
+          cd flutter/engine/src/flutter
+          grep -rlE "std::(acos|asin|atan|atan2|cos|sin|tan|sqrt|fabs|floor|ceil|round|pow|exp|log|log2|log10|fmod|hypot|copysign)f\(" \
+            --include="*.h" --include="*.cc" . \
+            | xargs -r sed -i -E 's/std::(acos|asin|atan|atan2|cos|sin|tan|sqrt|fabs|floor|ceil|round|pow|exp|log|log2|log10|fmod|hypot|copysign)f\(/\1f(/g'
+          echo "remaining std::<name>f occurrences:"
+          grep -rE "std::(acos|asin|atan|atan2|cos|sin|tan|sqrt|fabs|floor|ceil|round|pow|exp|log|log2|log10|fmod|hypot|copysign)f\(" \
+            --include="*.h" --include="*.cc" . | wc -l
+
       # ── GN + Ninja build ───────────────────────────────────────────────
       - name: Configure engine (gn)
         working-directory: flutter/engine/src
