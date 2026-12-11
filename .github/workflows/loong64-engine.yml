@@ -564,18 +564,26 @@ jobs:
           # the out dir; the flatc action drops the binary at out/build/flatc.
           mkdir -p out/build/clang_x64
           ln -sfn ../flatc out/build/clang_x64/flatc
+          # font-subset.zip is not built: it needs gen/const_finder.dart.snapshot,
+          # and the cross-built clang_x64/dartvm (linux_simloong64) crashes with
+          # SIGSEGV on the x64 runner, so that host tool cannot be produced.
           ninja -C out/build \
-            "zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip" \
-            "zip_archives/linux-loong64/font-subset.zip"
+            "zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip"
 
       # ── Verify ─────────────────────────────────────────────────────────
       - name: Verify archives
         run: |
+          set -euo pipefail
           cd flutter/engine/src/out/build/zip_archives
           find . -name "*.zip" -printf "%s %p\n" | sort -n
-          unzip -l "linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip"
-          SO=$(find . -name "libflutter_engine.so" | head -1)
-          [ -n "$SO" ] && file "$SO"
+          Z="linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip"
+          unzip -l "$Z"
+          SO=$(unzip -Z1 "$Z" | grep -m1 'libflutter_linux_gtk\.so$') || true
+          if [ -z "$SO" ]; then
+            echo "engine library missing from $Z"
+            exit 1
+          fi
+          unzip -p "$Z" "$SO" | file -
 
       # ── Upload artifacts ───────────────────────────────────────────────
       - name: Upload artifacts
