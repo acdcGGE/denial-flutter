@@ -8641,7 +8641,7 @@ index ab728522..37270f73 100644
          return true;
 diff --git a/runtime/vm/compiler/backend/il_loong64.cc b/runtime/vm/compiler/backend/il_loong64.cc
 new file mode 100644
-index 00000000..178cb558
+index 00000000..df846a0e
 --- /dev/null
 +++ b/runtime/vm/compiler/backend/il_loong64.cc
 @@ -0,0 +1,6336 @@
@@ -11187,9 +11187,9 @@ index 00000000..178cb558
 +  __ Load(result,
 +          compiler::Address(THR, Thread::predefined_symbols_address_offset()));
 +  __ AddShifted(TMP, result, char_code, kWordSizeLog2 - kSmiTagSize);
-+  __ Load(result,
-+          compiler::Address(TMP,
-+                            Symbols::kNullCharCodeSymbolOffset * kWordSize));
++  // predefined_symbols_address points at the null-char-code symbols directly
++  // (kNullCharCodeSymbolOffset was dropped in Dart 3.14).
++  __ Load(result, compiler::Address(TMP, 0));
 +}
 +
 +LocationSummary* StringToCharCodeInstr::MakeLocationSummary(Zone* zone,
