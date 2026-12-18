@@ -234,6 +234,20 @@ jobs:
           echo "=== gclient_args.gni (Dart needs it) ==="
           cat "$GNI"
 
+      # ── Dart LoongArch64 support ──────────────────────────────────────
+      # Dart 3.14.3 (the revision Flutter 3.50.3 pins) has no LoongArch64
+      # support upstream. The patch below is the dart-loong64/sdk
+      # `loong64-3.13.4` backend rebased onto a1c36d80.
+      - name: Apply LoongArch64 support patch to third_party/dart
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/flutter/third_party/dart
+          git apply --whitespace=nowarn "$GITHUB_WORKSPACE/workflow-src/patches/dart/0001-add-loongarch64-support.patch"
+          echo "=== verification ==="
+          grep -n "HOST_ARCH_LOONG64" runtime/platform/globals.h | head -3
+          ls runtime/vm/compiler/assembler/assembler_loong64.cc
+          grep -c "TARGET_ARCH_LOONG64" runtime/vm/compiler/runtime_offsets_extracted.h
+
       # ── Toolchain ─────────────────────────────────────────────────────
       # denial-flutter DEPS stripped — missing gn CIPD entry.
       # flutter/tools/gn.py looks for gn at engine/src/flutter/third_party/gn/gn
