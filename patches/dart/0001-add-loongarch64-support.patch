@@ -8641,10 +8641,10 @@ index ab728522..37270f73 100644
          return true;
 diff --git a/runtime/vm/compiler/backend/il_loong64.cc b/runtime/vm/compiler/backend/il_loong64.cc
 new file mode 100644
-index 00000000..df846a0e
+index 00000000..e942787d
 --- /dev/null
 +++ b/runtime/vm/compiler/backend/il_loong64.cc
-@@ -0,0 +1,6336 @@
+@@ -0,0 +1,6366 @@
 +// Copyright (c) 2026, the Dart project authors.  Please see the AUTHORS file
 +// for details. All rights reserved. Use of this source code is governed by a
 +// BSD-style license that can be found in the LICENSE file.
@@ -12664,6 +12664,36 @@ index 00000000..df846a0e
 +  __ ExtendValue(out, out, compiler::kUnsignedFourBytes);
 +}
 +
++LocationSummary* CompareAsMaskInstr::MakeLocationSummary(Zone* zone,
++                                                         bool opt) const {
++  UNREACHABLE();
++  return NULL;
++}
++
++void CompareAsMaskInstr::EmitNativeCode(FlowGraphCompiler* compiler) {
++  UNREACHABLE();
++}
++
++LocationSummary* UnaryInt32OpInstr::MakeLocationSummary(Zone* zone,
++                                                        bool opt) const {
++  const intptr_t kNumInputs = 1;
++  const intptr_t kNumTemps = 0;
++  LocationSummary* summary = new (zone)
++      LocationSummary(zone, kNumInputs, kNumTemps, LocationSummary::kNoCall);
++  summary->set_in(0, Location::RequiresRegister());
++  summary->set_out(0, Location::RequiresRegister());
++  return summary;
++}
++
++void UnaryInt32OpInstr::EmitNativeCode(FlowGraphCompiler* compiler) {
++  const Register left = locs()->in(0).reg();
++  const Register out = locs()->out(0).reg();
++
++  ASSERT(op_kind() == Token::kBIT_NOT);
++  __ XorImmediate(out, left, -1);
++  __ ExtendValue(out, out, compiler::kFourBytes);
++}
++
 +LocationSummary* UnaryUint32OpInstr::MakeLocationSummary(Zone* zone,
 +                                                         bool opt) const {
 +  const intptr_t kNumInputs = 1;
@@ -15254,7 +15284,7 @@ index 5183f86c..5a964371 100644
  #endif
    }
 diff --git a/runtime/vm/compiler/runtime_offsets_extracted.h b/runtime/vm/compiler/runtime_offsets_extracted.h
-index 0515ea04..0ff178a2 100644
+index 0515ea04..1374c4bd 100644
 --- a/runtime/vm/compiler/runtime_offsets_extracted.h
 +++ b/runtime/vm/compiler/runtime_offsets_extracted.h
 @@ -6933,61 +6933,63 @@ static constexpr dart::compiler::target::word WeakReference_InstanceSize = 0x20;
@@ -22443,7 +22473,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      UntaggedPcDescriptors_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word
-@@ -13152,703 +13162,4340 @@ static constexpr dart::compiler::target::word
+@@ -13152,703 +13162,4341 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word VMTag_kDartTagId = 0x8;
  static constexpr dart::compiler::target::word VMTag_kRuntimeTagId = 0xd;
  static constexpr dart::compiler::target::word VMTag_kNativeTagId = 0xe;
@@ -24375,13 +24405,13 @@ index 0515ea04..0ff178a2 100644
 +static constexpr dart::compiler::target::word Heap_kNewAllocatableSize =
 +    0x40000;
 +static constexpr dart::compiler::target::word
-+    Instructions_kMonomorphicEntryOffsetJIT = 0x6;
++    Instructions_kMonomorphicEntryOffsetJIT = 0x8;
 +static constexpr dart::compiler::target::word
-+    Instructions_kPolymorphicEntryOffsetJIT = 0x2c;
++    Instructions_kPolymorphicEntryOffsetJIT = 0x3c;
 +static constexpr dart::compiler::target::word
-+    Instructions_kMonomorphicEntryOffsetAOT = 0x6;
++    Instructions_kMonomorphicEntryOffsetAOT = 0x8;
 +static constexpr dart::compiler::target::word
-+    Instructions_kPolymorphicEntryOffsetAOT = 0x12;
++    Instructions_kPolymorphicEntryOffsetAOT = 0x18;
 +static constexpr dart::compiler::target::word
 +    Instructions_kBarePayloadAlignment = 0x4;
 +static constexpr dart::compiler::target::word
@@ -25037,9 +25067,10 @@ index 0515ea04..0ff178a2 100644
 +    0x8, 0x18, 0x10, 0x20};
 +static constexpr dart::compiler::target::word
 +    Thread_write_barrier_wrappers_thread_offset[] = {
-+        -1,    -1,    -1,    -1, -1, 0x5d8, 0x5e0, -1,    -1,    -1,    0x5e8,
-+        0x5f0, 0x5f8, -1,    -1, -1, 0x600, 0x608, 0x610, 0x618, 0x620, 0x628,
-+        0x630, 0x638, 0x640, -1, -1, -1,    0x648, 0x650, 0x658, 0x660};
++        -1, -1, -1, -1, 0x5d8, 0x5e0, 0x5e8, -1,
++        -1, -1, 0x5f0, 0x5f8, 0x600, 0x608, -1, 0x610,
++        0x618, 0x620, 0x628, 0x630, 0x638, -1, -1, 0x640,
++        -1, 0x648, -1, 0x650, 0x658, -1, 0x660, -1};
 +static constexpr dart::compiler::target::word AbstractType_InstanceSize = 0x28;
 +static constexpr dart::compiler::target::word ApiError_InstanceSize = 0x10;
 +static constexpr dart::compiler::target::word Array_header_size = 0x18;
@@ -27173,7 +27204,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -13859,7 +17506,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
+@@ -13859,7 +17507,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
  static constexpr dart::compiler::target::word AOT_CallbackMetadata_kCallRet4 =
      0x2;
  static constexpr dart::compiler::target::word AOT_Context_kMaxElements =
@@ -27182,7 +27213,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Class_kNoTypeArguments = -1;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsSize = 0x5;
-@@ -13895,17 +17542,17 @@ static constexpr dart::compiler::target::word
+@@ -13895,17 +17543,17 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
      0x40000;
  static constexpr dart::compiler::target::word
@@ -27205,7 +27236,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_NativeArguments_kArgcBitsPos =
      0x0;
  static constexpr dart::compiler::target::word
-@@ -13915,27 +17562,27 @@ static constexpr dart::compiler::target::word
+@@ -13915,27 +17563,27 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_NativeEntry_kNumCallWrapperArguments = 0x2;
  static constexpr dart::compiler::target::word AOT_Object_kHashBits = 0x1e;
@@ -27239,7 +27270,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SubtypeTestCache_kFunctionTypeArguments = 0x3;
  static constexpr dart::compiler::target::word
-@@ -13961,7 +17608,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
+@@ -13961,7 +17609,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
  static constexpr dart::compiler::target::word
      AOT_TypeArguments_kAllDynamicHash = 0x1;
  static constexpr dart::compiler::target::word AOT_TypeArguments_kMaxElements =
@@ -27248,7 +27279,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kDelayedTypeArgumentsIndex = 0x0;
  static constexpr dart::compiler::target::word
-@@ -13981,7 +17628,7 @@ static constexpr dart::compiler::target::word
+@@ -13981,7 +17629,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kLengthBitsPos = 0x5;
  static constexpr dart::compiler::target::word
@@ -27257,7 +27288,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kCardRememberedBit = 0x0;
  static constexpr dart::compiler::target::word AOT_UntaggedObject_kCanonicalBit =
-@@ -14012,6 +17659,10 @@ static constexpr dart::compiler::target::word
+@@ -14012,6 +17660,10 @@ static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagPos = 0xc;
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagSize = 0x14;
@@ -27268,7 +27299,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedPcDescriptors_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word
-@@ -14028,754 +17679,757 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
+@@ -14028,754 +17680,757 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
  static constexpr dart::compiler::target::word AOT_VMTag_kRuntimeTagId = 0xd;
  static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
@@ -28398,7 +28429,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_ExceptionHandlers_element_size = 0xc;
  static constexpr dart::compiler::target::word
-@@ -14787,22 +18441,22 @@ static constexpr dart::compiler::target::word AOT_OneByteString_element_size =
+@@ -14787,22 +18442,22 @@ static constexpr dart::compiler::target::word AOT_OneByteString_element_size =
      0x1;
  static constexpr dart::compiler::target::word AOT_Record_elements_start_offset =
      0x10;
@@ -28428,7 +28459,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -14813,7 +18467,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
+@@ -14813,7 +18468,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
  static constexpr dart::compiler::target::word AOT_CallbackMetadata_kCallRet4 =
      0x2;
  static constexpr dart::compiler::target::word AOT_Context_kMaxElements =
@@ -28437,7 +28468,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Class_kNoTypeArguments = -1;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsSize = 0x5;
-@@ -14869,21 +18523,21 @@ static constexpr dart::compiler::target::word
+@@ -14869,21 +18524,21 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_NativeEntry_kNumCallWrapperArguments = 0x2;
  static constexpr dart::compiler::target::word AOT_Object_kHashBits = 0x1e;
@@ -28463,7 +28494,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Symbols_kNumberOfOneCharCodeSymbols = 0x100;
  static constexpr dart::compiler::target::word
-@@ -14915,7 +18569,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
+@@ -14915,7 +18570,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
  static constexpr dart::compiler::target::word
      AOT_TypeArguments_kAllDynamicHash = 0x1;
  static constexpr dart::compiler::target::word AOT_TypeArguments_kMaxElements =
@@ -28472,7 +28503,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kDelayedTypeArgumentsIndex = 0x0;
  static constexpr dart::compiler::target::word
-@@ -14935,7 +18589,7 @@ static constexpr dart::compiler::target::word
+@@ -14935,7 +18590,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kLengthBitsPos = 0x5;
  static constexpr dart::compiler::target::word
@@ -28481,7 +28512,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kCardRememberedBit = 0x0;
  static constexpr dart::compiler::target::word AOT_UntaggedObject_kCanonicalBit =
-@@ -14988,27 +18642,27 @@ static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
+@@ -14988,27 +18643,27 @@ static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
      0x10;
  static constexpr dart::compiler::target::word AOT_AbstractType_hash_offset =
@@ -28519,7 +28550,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Array_tags_offset = 0x0;
  static constexpr dart::compiler::target::word AOT_Array_type_arguments_offset =
      0x8;
-@@ -15035,22 +18689,22 @@ static constexpr dart::compiler::target::word
+@@ -15035,22 +18690,22 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_CallbackMetadata_interpreted_runtime_entry_offset = 0x30;
  static constexpr dart::compiler::target::word
@@ -28549,7 +28580,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Code_instructions_offset =
      0x30;
  static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
-@@ -15058,37 +18712,37 @@ static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
+@@ -15058,37 +18713,37 @@ static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
  static constexpr dart::compiler::target::word AOT_Code_owner_offset = 0x38;
  static constexpr dart::compiler::target::word AOT_Context_num_variables_offset =
      0x8;
@@ -28601,7 +28632,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_GrowableObjectArray_type_arguments_offset = 0x8;
  static constexpr dart::compiler::target::word AOT_Page_card_table_offset = 0x20;
-@@ -15120,21 +18774,21 @@ static constexpr dart::compiler::target::word
+@@ -15120,21 +18775,21 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_IsolateGroup_cached_class_table_table_offset = 0x18;
  static constexpr dart::compiler::target::word AOT_LinkedHashBase_data_offset =
@@ -28630,7 +28661,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_LocalHandle_ptr_offset = 0x0;
  static constexpr dart::compiler::target::word
      AOT_MarkingStackBlock_pointers_offset = 0x10;
-@@ -15198,8 +18852,8 @@ static constexpr dart::compiler::target::word
+@@ -15198,8 +18853,8 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_ReceivePort_send_port_offset =
      0x8;
  static constexpr dart::compiler::target::word AOT_ReceivePort_handler_offset =
@@ -28641,7 +28672,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SingleTargetCache_entry_point_offset = 0x10;
  static constexpr dart::compiler::target::word
-@@ -15223,257 +18877,259 @@ static constexpr dart::compiler::target::word
+@@ -15223,257 +18878,259 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_SuspendState_FrameSizeGrowthGap = 0x0;
  static constexpr dart::compiler::target::word
@@ -29022,7 +29053,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_TsanUtils_setjmp_function_offset = 0x0;
  static constexpr dart::compiler::target::word
-@@ -15488,75 +19144,75 @@ static constexpr dart::compiler::target::word
+@@ -15488,75 +19145,75 @@ static constexpr dart::compiler::target::word
      AOT_TimelineStream_enabled_offset = 0x10;
  static constexpr dart::compiler::target::word AOT_TwoByteString_data_offset =
      0x10;
@@ -29126,7 +29157,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_UserTag_tag_offset = 0x10;
  static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_expected_cid_offset = 0x8;
-@@ -15564,60 +19220,60 @@ static constexpr dart::compiler::target::word
+@@ -15564,60 +19221,60 @@ static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_entrypoint_offset = 0x10;
  static constexpr dart::compiler::target::word AOT_WeakProperty_key_offset = 0x8;
  static constexpr dart::compiler::target::word AOT_WeakProperty_value_offset =
@@ -29205,7 +29236,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_ICData_InstanceSize = 0x30;
  static constexpr dart::compiler::target::word AOT_Instance_InstanceSize = 0x8;
  static constexpr dart::compiler::target::word
-@@ -15631,14 +19287,14 @@ static constexpr dart::compiler::target::word
+@@ -15631,14 +19288,14 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Int32x4_InstanceSize = 0x18;
  static constexpr dart::compiler::target::word AOT_Integer_InstanceSize = 0x8;
  static constexpr dart::compiler::target::word
@@ -29225,7 +29256,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_LocalHandle_InstanceSize =
      0x8;
  static constexpr dart::compiler::target::word
-@@ -15648,99 +19304,93 @@ static constexpr dart::compiler::target::word AOT_MirrorReference_InstanceSize =
+@@ -15648,99 +19305,93 @@ static constexpr dart::compiler::target::word AOT_MirrorReference_InstanceSize =
      0x10;
  static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_InstanceSize = 0x18;
@@ -29354,7 +29385,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_ExceptionHandlers_element_size = 0xc;
  static constexpr dart::compiler::target::word
-@@ -15752,22 +19402,22 @@ static constexpr dart::compiler::target::word AOT_OneByteString_element_size =
+@@ -15752,22 +19403,22 @@ static constexpr dart::compiler::target::word AOT_OneByteString_element_size =
      0x1;
  static constexpr dart::compiler::target::word AOT_Record_elements_start_offset =
      0x10;
@@ -29384,7 +29415,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -15778,7 +19428,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
+@@ -15778,7 +19429,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
  static constexpr dart::compiler::target::word AOT_CallbackMetadata_kCallRet4 =
      0x2;
  static constexpr dart::compiler::target::word AOT_Context_kMaxElements =
@@ -29393,7 +29424,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Class_kNoTypeArguments = -1;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsSize = 0x5;
-@@ -15834,21 +19484,21 @@ static constexpr dart::compiler::target::word
+@@ -15834,21 +19485,21 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_NativeEntry_kNumCallWrapperArguments = 0x2;
  static constexpr dart::compiler::target::word AOT_Object_kHashBits = 0x1e;
@@ -29419,7 +29450,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Symbols_kNumberOfOneCharCodeSymbols = 0x100;
  static constexpr dart::compiler::target::word
-@@ -15880,7 +19530,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
+@@ -15880,7 +19531,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
  static constexpr dart::compiler::target::word
      AOT_TypeArguments_kAllDynamicHash = 0x1;
  static constexpr dart::compiler::target::word AOT_TypeArguments_kMaxElements =
@@ -29428,7 +29459,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kDelayedTypeArgumentsIndex = 0x0;
  static constexpr dart::compiler::target::word
-@@ -15900,7 +19550,7 @@ static constexpr dart::compiler::target::word
+@@ -15900,7 +19551,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kLengthBitsPos = 0x5;
  static constexpr dart::compiler::target::word
@@ -29437,7 +29468,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kCardRememberedBit = 0x0;
  static constexpr dart::compiler::target::word AOT_UntaggedObject_kCanonicalBit =
-@@ -15953,27 +19603,27 @@ static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
+@@ -15953,27 +19604,27 @@ static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
      0x10;
  static constexpr dart::compiler::target::word AOT_AbstractType_hash_offset =
@@ -29475,7 +29506,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Array_tags_offset = 0x0;
  static constexpr dart::compiler::target::word AOT_Array_type_arguments_offset =
      0x8;
-@@ -16000,22 +19650,22 @@ static constexpr dart::compiler::target::word
+@@ -16000,22 +19651,22 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_CallbackMetadata_interpreted_runtime_entry_offset = 0x30;
  static constexpr dart::compiler::target::word
@@ -29505,7 +29536,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Code_instructions_offset =
      0x30;
  static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
-@@ -16023,37 +19673,37 @@ static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
+@@ -16023,37 +19674,37 @@ static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
  static constexpr dart::compiler::target::word AOT_Code_owner_offset = 0x38;
  static constexpr dart::compiler::target::word AOT_Context_num_variables_offset =
      0x8;
@@ -29557,7 +29588,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_GrowableObjectArray_type_arguments_offset = 0x8;
  static constexpr dart::compiler::target::word AOT_Page_card_table_offset = 0x20;
-@@ -16085,21 +19735,21 @@ static constexpr dart::compiler::target::word
+@@ -16085,21 +19736,21 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_IsolateGroup_cached_class_table_table_offset = 0x18;
  static constexpr dart::compiler::target::word AOT_LinkedHashBase_data_offset =
@@ -29586,7 +29617,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_LocalHandle_ptr_offset = 0x0;
  static constexpr dart::compiler::target::word
      AOT_MarkingStackBlock_pointers_offset = 0x10;
-@@ -16163,8 +19813,8 @@ static constexpr dart::compiler::target::word
+@@ -16163,8 +19814,8 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_ReceivePort_send_port_offset =
      0x8;
  static constexpr dart::compiler::target::word AOT_ReceivePort_handler_offset =
@@ -29597,7 +29628,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SingleTargetCache_entry_point_offset = 0x10;
  static constexpr dart::compiler::target::word
-@@ -16188,257 +19838,259 @@ static constexpr dart::compiler::target::word
+@@ -16188,257 +19839,259 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_SuspendState_FrameSizeGrowthGap = 0x0;
  static constexpr dart::compiler::target::word
@@ -29978,7 +30009,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_TsanUtils_setjmp_function_offset = 0x0;
  static constexpr dart::compiler::target::word
-@@ -16453,75 +20105,75 @@ static constexpr dart::compiler::target::word
+@@ -16453,75 +20106,75 @@ static constexpr dart::compiler::target::word
      AOT_TimelineStream_enabled_offset = 0x10;
  static constexpr dart::compiler::target::word AOT_TwoByteString_data_offset =
      0x10;
@@ -30081,7 +30112,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_UserTag_tag_offset = 0x10;
  static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_expected_cid_offset = 0x8;
-@@ -16529,62 +20181,62 @@ static constexpr dart::compiler::target::word
+@@ -16529,62 +20182,62 @@ static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_entrypoint_offset = 0x10;
  static constexpr dart::compiler::target::word AOT_WeakProperty_key_offset = 0x8;
  static constexpr dart::compiler::target::word AOT_WeakProperty_value_offset =
@@ -30164,7 +30195,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_ICData_InstanceSize = 0x30;
  static constexpr dart::compiler::target::word AOT_Instance_InstanceSize = 0x8;
  static constexpr dart::compiler::target::word
-@@ -16598,14 +20250,14 @@ static constexpr dart::compiler::target::word
+@@ -16598,14 +20251,14 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Int32x4_InstanceSize = 0x18;
  static constexpr dart::compiler::target::word AOT_Integer_InstanceSize = 0x8;
  static constexpr dart::compiler::target::word
@@ -30184,7 +30215,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_LocalHandle_InstanceSize =
      0x8;
  static constexpr dart::compiler::target::word
-@@ -16615,120 +20267,120 @@ static constexpr dart::compiler::target::word AOT_MirrorReference_InstanceSize =
+@@ -16615,120 +20268,120 @@ static constexpr dart::compiler::target::word AOT_MirrorReference_InstanceSize =
      0x10;
  static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_InstanceSize = 0x18;
@@ -30342,7 +30373,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -16775,17 +20427,17 @@ static constexpr dart::compiler::target::word
+@@ -16775,17 +20428,17 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
      0x40000;
  static constexpr dart::compiler::target::word
@@ -30365,7 +30396,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_NativeArguments_kArgcBitsPos =
      0x0;
  static constexpr dart::compiler::target::word
-@@ -16813,9 +20465,9 @@ static constexpr dart::compiler::target::word AOT_String_kMaxElements =
+@@ -16813,9 +20466,9 @@ static constexpr dart::compiler::target::word AOT_String_kMaxElements =
  static constexpr dart::compiler::target::word
      AOT_Symbols_kNumberOfOneCharCodeSymbols = 0x100;
  static constexpr dart::compiler::target::word
@@ -30377,7 +30408,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SubtypeTestCache_kFunctionTypeArguments = 0x3;
  static constexpr dart::compiler::target::word
-@@ -16892,10 +20544,6 @@ static constexpr dart::compiler::target::word
+@@ -16892,10 +20545,6 @@ static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagPos = 0xc;
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagSize = 0x14;
@@ -30388,7 +30419,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedPcDescriptors_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word
-@@ -16912,17 +20560,17 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
+@@ -16912,17 +20561,17 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
  static constexpr dart::compiler::target::word AOT_VMTag_kRuntimeTagId = 0xd;
  static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
@@ -30412,7 +30443,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_ArgumentsDescriptor_named_entry_size = 0x8;
  static constexpr dart::compiler::target::word
-@@ -16930,739 +20578,737 @@ static constexpr dart::compiler::target::word
+@@ -16930,739 +20579,737 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_ArgumentsDescriptor_position_offset = 0x4;
  static constexpr dart::compiler::target::word
@@ -31518,7 +31549,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_ExceptionHandlers_element_size = 0xc;
  static constexpr dart::compiler::target::word
-@@ -17674,22 +21320,22 @@ static constexpr dart::compiler::target::word AOT_OneByteString_element_size =
+@@ -17674,22 +21321,22 @@ static constexpr dart::compiler::target::word AOT_OneByteString_element_size =
      0x1;
  static constexpr dart::compiler::target::word AOT_Record_elements_start_offset =
      0x10;
@@ -31548,7 +31579,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -17700,7 +21346,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
+@@ -17700,7 +21347,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
  static constexpr dart::compiler::target::word AOT_CallbackMetadata_kCallRet4 =
      0x2;
  static constexpr dart::compiler::target::word AOT_Context_kMaxElements =
@@ -31557,7 +31588,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Class_kNoTypeArguments = -1;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsSize = 0x5;
-@@ -17736,13 +21382,13 @@ static constexpr dart::compiler::target::word
+@@ -17736,13 +21383,13 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
      0x40000;
  static constexpr dart::compiler::target::word
@@ -31575,7 +31606,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Instructions_kBarePayloadAlignment = 0x4;
  static constexpr dart::compiler::target::word
-@@ -17756,21 +21402,21 @@ static constexpr dart::compiler::target::word
+@@ -17756,21 +21403,21 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_NativeEntry_kNumCallWrapperArguments = 0x2;
  static constexpr dart::compiler::target::word AOT_Object_kHashBits = 0x1e;
@@ -31601,7 +31632,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Symbols_kNumberOfOneCharCodeSymbols = 0x100;
  static constexpr dart::compiler::target::word
-@@ -17802,7 +21448,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
+@@ -17802,7 +21449,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
  static constexpr dart::compiler::target::word
      AOT_TypeArguments_kAllDynamicHash = 0x1;
  static constexpr dart::compiler::target::word AOT_TypeArguments_kMaxElements =
@@ -31610,7 +31641,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kDelayedTypeArgumentsIndex = 0x0;
  static constexpr dart::compiler::target::word
-@@ -17822,7 +21468,7 @@ static constexpr dart::compiler::target::word
+@@ -17822,7 +21469,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kLengthBitsPos = 0x5;
  static constexpr dart::compiler::target::word
@@ -31619,7 +31650,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kCardRememberedBit = 0x0;
  static constexpr dart::compiler::target::word AOT_UntaggedObject_kCanonicalBit =
-@@ -17875,27 +21521,27 @@ static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
+@@ -17875,27 +21522,27 @@ static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
      0x10;
  static constexpr dart::compiler::target::word AOT_AbstractType_hash_offset =
@@ -31657,7 +31688,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Array_tags_offset = 0x0;
  static constexpr dart::compiler::target::word AOT_Array_type_arguments_offset =
      0x8;
-@@ -17922,22 +21568,22 @@ static constexpr dart::compiler::target::word
+@@ -17922,22 +21569,22 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_CallbackMetadata_interpreted_runtime_entry_offset = 0x30;
  static constexpr dart::compiler::target::word
@@ -31687,7 +31718,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Code_instructions_offset =
      0x30;
  static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
-@@ -17945,37 +21591,37 @@ static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
+@@ -17945,37 +21592,37 @@ static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
  static constexpr dart::compiler::target::word AOT_Code_owner_offset = 0x38;
  static constexpr dart::compiler::target::word AOT_Context_num_variables_offset =
      0x8;
@@ -31739,7 +31770,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_GrowableObjectArray_type_arguments_offset = 0x8;
  static constexpr dart::compiler::target::word AOT_Page_card_table_offset = 0x20;
-@@ -18007,21 +21653,21 @@ static constexpr dart::compiler::target::word
+@@ -18007,21 +21654,21 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_IsolateGroup_cached_class_table_table_offset = 0x18;
  static constexpr dart::compiler::target::word AOT_LinkedHashBase_data_offset =
@@ -31768,7 +31799,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_LocalHandle_ptr_offset = 0x0;
  static constexpr dart::compiler::target::word
      AOT_MarkingStackBlock_pointers_offset = 0x10;
-@@ -18085,8 +21731,8 @@ static constexpr dart::compiler::target::word
+@@ -18085,8 +21732,8 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_ReceivePort_send_port_offset =
      0x8;
  static constexpr dart::compiler::target::word AOT_ReceivePort_handler_offset =
@@ -31779,7 +31810,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SingleTargetCache_entry_point_offset = 0x10;
  static constexpr dart::compiler::target::word
-@@ -18110,259 +21756,257 @@ static constexpr dart::compiler::target::word
+@@ -18110,259 +21757,257 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_SuspendState_FrameSizeGrowthGap = 0x0;
  static constexpr dart::compiler::target::word
@@ -32160,7 +32191,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_TsanUtils_setjmp_function_offset = 0x0;
  static constexpr dart::compiler::target::word
-@@ -18377,75 +22021,75 @@ static constexpr dart::compiler::target::word
+@@ -18377,75 +22022,75 @@ static constexpr dart::compiler::target::word
      AOT_TimelineStream_enabled_offset = 0x10;
  static constexpr dart::compiler::target::word AOT_TwoByteString_data_offset =
      0x10;
@@ -32263,7 +32294,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_UserTag_tag_offset = 0x10;
  static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_expected_cid_offset = 0x8;
-@@ -18453,62 +22097,61 @@ static constexpr dart::compiler::target::word
+@@ -18453,62 +22098,61 @@ static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_entrypoint_offset = 0x10;
  static constexpr dart::compiler::target::word AOT_WeakProperty_key_offset = 0x8;
  static constexpr dart::compiler::target::word AOT_WeakProperty_value_offset =
@@ -32345,7 +32376,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_ICData_InstanceSize = 0x30;
  static constexpr dart::compiler::target::word AOT_Instance_InstanceSize = 0x8;
  static constexpr dart::compiler::target::word
-@@ -18522,14 +22165,14 @@ static constexpr dart::compiler::target::word
+@@ -18522,14 +22166,14 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Int32x4_InstanceSize = 0x18;
  static constexpr dart::compiler::target::word AOT_Integer_InstanceSize = 0x8;
  static constexpr dart::compiler::target::word
@@ -32365,7 +32396,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_LocalHandle_InstanceSize =
      0x8;
  static constexpr dart::compiler::target::word
-@@ -18539,120 +22182,117 @@ static constexpr dart::compiler::target::word AOT_MirrorReference_InstanceSize =
+@@ -18539,120 +22183,117 @@ static constexpr dart::compiler::target::word AOT_MirrorReference_InstanceSize =
      0x10;
  static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_InstanceSize = 0x18;
@@ -32530,7 +32561,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -18663,7 +22303,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
+@@ -18663,7 +22304,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
  static constexpr dart::compiler::target::word AOT_CallbackMetadata_kCallRet4 =
      0x2;
  static constexpr dart::compiler::target::word AOT_Context_kMaxElements =
@@ -32539,7 +32570,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Class_kNoTypeArguments = -1;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsSize = 0x5;
-@@ -18709,7 +22349,7 @@ static constexpr dart::compiler::target::word
+@@ -18709,7 +22350,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Instructions_kBarePayloadAlignment = 0x4;
  static constexpr dart::compiler::target::word
@@ -32548,7 +32579,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_NativeArguments_kArgcBitsPos =
      0x0;
  static constexpr dart::compiler::target::word
-@@ -18719,27 +22359,27 @@ static constexpr dart::compiler::target::word
+@@ -18719,27 +22360,27 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_NativeEntry_kNumCallWrapperArguments = 0x2;
  static constexpr dart::compiler::target::word AOT_Object_kHashBits = 0x1e;
@@ -32582,7 +32613,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SubtypeTestCache_kFunctionTypeArguments = 0x3;
  static constexpr dart::compiler::target::word
-@@ -18765,7 +22405,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
+@@ -18765,7 +22406,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
  static constexpr dart::compiler::target::word
      AOT_TypeArguments_kAllDynamicHash = 0x1;
  static constexpr dart::compiler::target::word AOT_TypeArguments_kMaxElements =
@@ -32591,7 +32622,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kDelayedTypeArgumentsIndex = 0x0;
  static constexpr dart::compiler::target::word
-@@ -18785,7 +22425,7 @@ static constexpr dart::compiler::target::word
+@@ -18785,7 +22426,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kLengthBitsPos = 0x5;
  static constexpr dart::compiler::target::word
@@ -32600,7 +32631,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kCardRememberedBit = 0x0;
  static constexpr dart::compiler::target::word AOT_UntaggedObject_kCanonicalBit =
-@@ -18816,6 +22456,10 @@ static constexpr dart::compiler::target::word
+@@ -18816,6 +22457,10 @@ static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagPos = 0xc;
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagSize = 0x14;
@@ -32611,7 +32642,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedPcDescriptors_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word
-@@ -18832,782 +22476,780 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
+@@ -18832,782 +22477,780 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
  static constexpr dart::compiler::target::word AOT_VMTag_kRuntimeTagId = 0xd;
  static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
@@ -33784,7 +33815,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -19618,7 +23260,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
+@@ -19618,7 +23261,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
  static constexpr dart::compiler::target::word AOT_CallbackMetadata_kCallRet4 =
      0x2;
  static constexpr dart::compiler::target::word AOT_Context_kMaxElements =
@@ -33793,7 +33824,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Class_kNoTypeArguments = -1;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsSize = 0x5;
-@@ -19654,17 +23296,17 @@ static constexpr dart::compiler::target::word
+@@ -19654,17 +23297,17 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
      0x40000;
  static constexpr dart::compiler::target::word
@@ -33815,7 +33846,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_NativeArguments_kArgcBitsPos =
      0x0;
  static constexpr dart::compiler::target::word
-@@ -19674,27 +23316,27 @@ static constexpr dart::compiler::target::word
+@@ -19674,27 +23317,27 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_NativeEntry_kNumCallWrapperArguments = 0x2;
  static constexpr dart::compiler::target::word AOT_Object_kHashBits = 0x1e;
@@ -33849,7 +33880,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SubtypeTestCache_kFunctionTypeArguments = 0x3;
  static constexpr dart::compiler::target::word
-@@ -19720,7 +23362,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
+@@ -19720,7 +23363,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
  static constexpr dart::compiler::target::word
      AOT_TypeArguments_kAllDynamicHash = 0x1;
  static constexpr dart::compiler::target::word AOT_TypeArguments_kMaxElements =
@@ -33858,7 +33889,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kDelayedTypeArgumentsIndex = 0x0;
  static constexpr dart::compiler::target::word
-@@ -19740,7 +23382,7 @@ static constexpr dart::compiler::target::word
+@@ -19740,7 +23383,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kLengthBitsPos = 0x5;
  static constexpr dart::compiler::target::word
@@ -33867,7 +33898,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kCardRememberedBit = 0x0;
  static constexpr dart::compiler::target::word AOT_UntaggedObject_kCanonicalBit =
-@@ -19771,10 +23413,6 @@ static constexpr dart::compiler::target::word
+@@ -19771,10 +23414,6 @@ static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagPos = 0xc;
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagSize = 0x14;
@@ -33878,7 +33909,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedPcDescriptors_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word
-@@ -19791,780 +23429,772 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
+@@ -19791,780 +23430,772 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
  static constexpr dart::compiler::target::word AOT_VMTag_kRuntimeTagId = 0xd;
  static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
@@ -35045,7 +35076,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -20575,7 +24205,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
+@@ -20575,7 +24206,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
  static constexpr dart::compiler::target::word AOT_CallbackMetadata_kCallRet4 =
      0x2;
  static constexpr dart::compiler::target::word AOT_Context_kMaxElements =
@@ -35054,7 +35085,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Class_kNoTypeArguments = -1;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsSize = 0x5;
-@@ -20611,17 +24241,17 @@ static constexpr dart::compiler::target::word
+@@ -20611,17 +24242,17 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
      0x40000;
  static constexpr dart::compiler::target::word
@@ -35077,7 +35108,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_NativeArguments_kArgcBitsPos =
      0x0;
  static constexpr dart::compiler::target::word
-@@ -20631,27 +24261,27 @@ static constexpr dart::compiler::target::word
+@@ -20631,27 +24262,27 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_NativeEntry_kNumCallWrapperArguments = 0x2;
  static constexpr dart::compiler::target::word AOT_Object_kHashBits = 0x1e;
@@ -35111,7 +35142,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SubtypeTestCache_kFunctionTypeArguments = 0x3;
  static constexpr dart::compiler::target::word
-@@ -20677,7 +24307,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
+@@ -20677,7 +24308,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
  static constexpr dart::compiler::target::word
      AOT_TypeArguments_kAllDynamicHash = 0x1;
  static constexpr dart::compiler::target::word AOT_TypeArguments_kMaxElements =
@@ -35120,7 +35151,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kDelayedTypeArgumentsIndex = 0x0;
  static constexpr dart::compiler::target::word
-@@ -20697,7 +24327,7 @@ static constexpr dart::compiler::target::word
+@@ -20697,7 +24328,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kLengthBitsPos = 0x5;
  static constexpr dart::compiler::target::word
@@ -35129,7 +35160,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kCardRememberedBit = 0x0;
  static constexpr dart::compiler::target::word AOT_UntaggedObject_kCanonicalBit =
-@@ -20728,6 +24358,10 @@ static constexpr dart::compiler::target::word
+@@ -20728,6 +24359,10 @@ static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagPos = 0xc;
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagSize = 0x14;
@@ -35140,7 +35171,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedPcDescriptors_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word
-@@ -20744,720 +24378,727 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
+@@ -20744,720 +24379,727 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
  static constexpr dart::compiler::target::word AOT_VMTag_kRuntimeTagId = 0xd;
  static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
@@ -36228,7 +36259,7 @@ index 0515ea04..0ff178a2 100644
      !defined(DART_COMPRESSED_POINTERS)
  static constexpr dart::compiler::target::word AOT_Closure_entry_point_offset =
      0x8;
-@@ -21558,11 +25199,11 @@ static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
+@@ -21558,11 +25200,11 @@ static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
  static constexpr dart::compiler::target::word
      AOT_Instructions_kMonomorphicEntryOffsetJIT = 0x8;
  static constexpr dart::compiler::target::word
@@ -36242,7 +36273,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Instructions_kBarePayloadAlignment = 0x4;
  static constexpr dart::compiler::target::word
-@@ -21939,11 +25580,11 @@ static constexpr dart::compiler::target::word
+@@ -21939,11 +25581,11 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_AllocateArray_entry_point_offset = 0x2e8;
  static constexpr dart::compiler::target::word
@@ -36257,7 +36288,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_array_write_barrier_entry_point_offset = 0x200;
  static constexpr dart::compiler::target::word
-@@ -21961,7 +25602,7 @@ static constexpr dart::compiler::target::word
+@@ -21961,7 +25603,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_allocate_object_slow_entry_point_offset = 0x230;
  static constexpr dart::compiler::target::word AOT_Thread_api_top_scope_offset =
@@ -36266,7 +36297,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_async_exception_handler_stub_offset = 0x160;
  static constexpr dart::compiler::target::word
-@@ -21977,15 +25618,15 @@ static constexpr dart::compiler::target::word
+@@ -21977,15 +25619,15 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_call_to_runtime_stub_offset = 0xd8;
  static constexpr dart::compiler::target::word AOT_Thread_dart_stream_offset =
@@ -36286,7 +36317,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Thread_optimize_entry_offset =
      0x258;
  static constexpr dart::compiler::target::word AOT_Thread_optimize_stub_offset =
-@@ -22002,7 +25643,7 @@ static constexpr dart::compiler::target::word AOT_Thread_end_offset = 0x60;
+@@ -22002,7 +25644,7 @@ static constexpr dart::compiler::target::word AOT_Thread_end_offset = 0x60;
  static constexpr dart::compiler::target::word
      AOT_Thread_enter_safepoint_stub_offset = 0x1e0;
  static constexpr dart::compiler::target::word
@@ -36295,7 +36326,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_exit_safepoint_stub_offset = 0x1e8;
  static constexpr dart::compiler::target::word
-@@ -22022,7 +25663,7 @@ static constexpr dart::compiler::target::word
+@@ -22022,7 +25664,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_float_zerow_address_offset = 0x2e0;
  static constexpr dart::compiler::target::word
@@ -36304,7 +36335,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_interpret_call_entry_point_offset = 0x2a0;
  static constexpr dart::compiler::target::word
-@@ -22030,10 +25671,10 @@ static constexpr dart::compiler::target::word
+@@ -22030,10 +25672,10 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_invoke_dart_code_stub_offset = 0xc8;
  static constexpr dart::compiler::target::word
@@ -36318,7 +36349,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_field_table_values_offset = 0x70;
  static constexpr dart::compiler::target::word
-@@ -22043,9 +25684,9 @@ static constexpr dart::compiler::target::word
+@@ -22043,9 +25685,9 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_lazy_specialize_type_test_stub_offset = 0x1d8;
  static constexpr dart::compiler::target::word
@@ -36330,7 +36361,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_megamorphic_call_checked_entry_offset = 0x248;
  static constexpr dart::compiler::target::word
-@@ -22099,11 +25740,11 @@ static constexpr dart::compiler::target::word
+@@ -22099,11 +25741,11 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_resume_interpreter_adjusted_entry_point_offset = 0x280;
  static constexpr dart::compiler::target::word AOT_Thread_resume_pc_offset =
@@ -36345,7 +36376,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_shared_field_table_values_offset = 0x78;
  static constexpr dart::compiler::target::word
-@@ -22113,9 +25754,9 @@ static constexpr dart::compiler::target::word
+@@ -22113,9 +25755,9 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Thread_stack_limit_offset =
      0x48;
  static constexpr dart::compiler::target::word
@@ -36357,7 +36388,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_stack_overflow_shared_with_fpu_regs_entry_point_offset = 0x240;
  static constexpr dart::compiler::target::word
-@@ -22126,55 +25767,55 @@ static constexpr dart::compiler::target::word
+@@ -22126,55 +25768,55 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_stack_overflow_shared_without_fpu_regs_stub_offset = 0x188;
  static constexpr dart::compiler::target::word
@@ -36434,7 +36465,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_TsanUtils_setjmp_function_offset = 0x0;
  static constexpr dart::compiler::target::word
-@@ -22274,8 +25915,10 @@ static constexpr dart::compiler::target::word AOT_Code_entry_point_offset[] = {
+@@ -22274,8 +25916,10 @@ static constexpr dart::compiler::target::word AOT_Code_entry_point_offset[] = {
      0x8, 0x18, 0x10, 0x20};
  static constexpr dart::compiler::target::word
      AOT_Thread_write_barrier_wrappers_thread_offset[] = {
@@ -36447,7 +36478,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_AbstractType_InstanceSize =
      0x28;
  static constexpr dart::compiler::target::word AOT_ApiError_InstanceSize = 0x10;
-@@ -22404,41 +26047,35 @@ static constexpr dart::compiler::target::word AOT_WeakReference_InstanceSize =
+@@ -22404,41 +26048,35 @@ static constexpr dart::compiler::target::word AOT_WeakReference_InstanceSize =
  static constexpr dart::compiler::target::word
      AOT_WeakSerializationReference_InstanceSize = 0x18;
  #endif  // defined(PRODUCT) &&
@@ -36501,7 +36532,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_ExceptionHandlers_element_size = 0xc;
  static constexpr dart::compiler::target::word
-@@ -22450,22 +26087,22 @@ static constexpr dart::compiler::target::word AOT_OneByteString_element_size =
+@@ -22450,22 +26088,22 @@ static constexpr dart::compiler::target::word AOT_OneByteString_element_size =
      0x1;
  static constexpr dart::compiler::target::word AOT_Record_elements_start_offset =
      0x10;
@@ -36531,7 +36562,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -22476,7 +26113,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
+@@ -22476,7 +26114,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
  static constexpr dart::compiler::target::word AOT_CallbackMetadata_kCallRet4 =
      0x2;
  static constexpr dart::compiler::target::word AOT_Context_kMaxElements =
@@ -36540,7 +36571,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Class_kNoTypeArguments = -1;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsSize = 0x5;
-@@ -22514,11 +26151,11 @@ static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
+@@ -22514,11 +26152,11 @@ static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
  static constexpr dart::compiler::target::word
      AOT_Instructions_kMonomorphicEntryOffsetJIT = 0x8;
  static constexpr dart::compiler::target::word
@@ -36554,7 +36585,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Instructions_kBarePayloadAlignment = 0x4;
  static constexpr dart::compiler::target::word
-@@ -22532,21 +26169,21 @@ static constexpr dart::compiler::target::word
+@@ -22532,21 +26170,21 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_NativeEntry_kNumCallWrapperArguments = 0x2;
  static constexpr dart::compiler::target::word AOT_Object_kHashBits = 0x1e;
@@ -36580,7 +36611,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Symbols_kNumberOfOneCharCodeSymbols = 0x100;
  static constexpr dart::compiler::target::word
-@@ -22578,7 +26215,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
+@@ -22578,7 +26216,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
  static constexpr dart::compiler::target::word
      AOT_TypeArguments_kAllDynamicHash = 0x1;
  static constexpr dart::compiler::target::word AOT_TypeArguments_kMaxElements =
@@ -36589,7 +36620,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kDelayedTypeArgumentsIndex = 0x0;
  static constexpr dart::compiler::target::word
-@@ -22598,7 +26235,7 @@ static constexpr dart::compiler::target::word
+@@ -22598,7 +26236,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kLengthBitsPos = 0x5;
  static constexpr dart::compiler::target::word
@@ -36598,7 +36629,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kCardRememberedBit = 0x0;
  static constexpr dart::compiler::target::word AOT_UntaggedObject_kCanonicalBit =
-@@ -22651,27 +26288,27 @@ static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
+@@ -22651,27 +26289,27 @@ static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
      0x10;
  static constexpr dart::compiler::target::word AOT_AbstractType_hash_offset =
@@ -36636,7 +36667,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Array_tags_offset = 0x0;
  static constexpr dart::compiler::target::word AOT_Array_type_arguments_offset =
      0x8;
-@@ -22698,20 +26335,20 @@ static constexpr dart::compiler::target::word
+@@ -22698,20 +26336,20 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_CallbackMetadata_interpreted_runtime_entry_offset = 0x30;
  static constexpr dart::compiler::target::word
@@ -36664,7 +36695,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Code_instructions_offset =
      0x30;
  static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
-@@ -22719,37 +26356,37 @@ static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
+@@ -22719,37 +26357,37 @@ static constexpr dart::compiler::target::word AOT_Code_object_pool_offset =
  static constexpr dart::compiler::target::word AOT_Code_owner_offset = 0x38;
  static constexpr dart::compiler::target::word AOT_Context_num_variables_offset =
      0x8;
@@ -36716,7 +36747,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_GrowableObjectArray_type_arguments_offset = 0x8;
  static constexpr dart::compiler::target::word AOT_Page_card_table_offset = 0x20;
-@@ -22779,21 +26416,21 @@ static constexpr dart::compiler::target::word
+@@ -22779,21 +26417,21 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_IsolateGroup_cached_class_table_table_offset = 0x18;
  static constexpr dart::compiler::target::word AOT_LinkedHashBase_data_offset =
@@ -36745,7 +36776,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_LocalHandle_ptr_offset = 0x0;
  static constexpr dart::compiler::target::word
      AOT_MarkingStackBlock_pointers_offset = 0x10;
-@@ -22857,8 +26494,8 @@ static constexpr dart::compiler::target::word
+@@ -22857,8 +26495,8 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_ReceivePort_send_port_offset =
      0x8;
  static constexpr dart::compiler::target::word AOT_ReceivePort_handler_offset =
@@ -36756,7 +36787,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SingleTargetCache_entry_point_offset = 0x10;
  static constexpr dart::compiler::target::word
-@@ -22882,255 +26519,257 @@ static constexpr dart::compiler::target::word
+@@ -22882,255 +26520,257 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_SuspendState_FrameSizeGrowthGap = 0x0;
  static constexpr dart::compiler::target::word
@@ -37134,7 +37165,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_TsanUtils_setjmp_function_offset = 0x0;
  static constexpr dart::compiler::target::word
-@@ -23145,75 +26784,75 @@ static constexpr dart::compiler::target::word
+@@ -23145,75 +26785,75 @@ static constexpr dart::compiler::target::word
      AOT_TimelineStream_enabled_offset = 0x10;
  static constexpr dart::compiler::target::word AOT_TwoByteString_data_offset =
      0x10;
@@ -37237,7 +37268,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_UserTag_tag_offset = 0x10;
  static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_expected_cid_offset = 0x8;
-@@ -23221,62 +26860,60 @@ static constexpr dart::compiler::target::word
+@@ -23221,62 +26861,60 @@ static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_entrypoint_offset = 0x10;
  static constexpr dart::compiler::target::word AOT_WeakProperty_key_offset = 0x8;
  static constexpr dart::compiler::target::word AOT_WeakProperty_value_offset =
@@ -37318,7 +37349,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_ICData_InstanceSize = 0x30;
  static constexpr dart::compiler::target::word AOT_Instance_InstanceSize = 0x8;
  static constexpr dart::compiler::target::word
-@@ -23290,14 +26927,14 @@ static constexpr dart::compiler::target::word
+@@ -23290,14 +26928,14 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Int32x4_InstanceSize = 0x18;
  static constexpr dart::compiler::target::word AOT_Integer_InstanceSize = 0x8;
  static constexpr dart::compiler::target::word
@@ -37338,7 +37369,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_LocalHandle_InstanceSize =
      0x8;
  static constexpr dart::compiler::target::word
-@@ -23307,65 +26944,65 @@ static constexpr dart::compiler::target::word AOT_MirrorReference_InstanceSize =
+@@ -23307,65 +26945,65 @@ static constexpr dart::compiler::target::word AOT_MirrorReference_InstanceSize =
      0x10;
  static constexpr dart::compiler::target::word
      AOT_MonomorphicSmiableCall_InstanceSize = 0x18;
@@ -37425,7 +37456,7 @@ index 0515ea04..0ff178a2 100644
      defined(DART_COMPRESSED_POINTERS)
  static constexpr dart::compiler::target::word AOT_Closure_entry_point_offset =
      0x8;
-@@ -23466,11 +27103,11 @@ static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
+@@ -23466,11 +27104,11 @@ static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
  static constexpr dart::compiler::target::word
      AOT_Instructions_kMonomorphicEntryOffsetJIT = 0x8;
  static constexpr dart::compiler::target::word
@@ -37439,7 +37470,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Instructions_kBarePayloadAlignment = 0x4;
  static constexpr dart::compiler::target::word
-@@ -23847,11 +27484,11 @@ static constexpr dart::compiler::target::word
+@@ -23847,11 +27485,11 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_AllocateArray_entry_point_offset = 0x2f0;
  static constexpr dart::compiler::target::word
@@ -37454,7 +37485,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_array_write_barrier_entry_point_offset = 0x208;
  static constexpr dart::compiler::target::word
-@@ -23869,7 +27506,7 @@ static constexpr dart::compiler::target::word
+@@ -23869,7 +27507,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_allocate_object_slow_entry_point_offset = 0x238;
  static constexpr dart::compiler::target::word AOT_Thread_api_top_scope_offset =
@@ -37463,7 +37494,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_async_exception_handler_stub_offset = 0x168;
  static constexpr dart::compiler::target::word
-@@ -23885,15 +27522,15 @@ static constexpr dart::compiler::target::word
+@@ -23885,15 +27523,15 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_call_to_runtime_stub_offset = 0xe0;
  static constexpr dart::compiler::target::word AOT_Thread_dart_stream_offset =
@@ -37483,7 +37514,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Thread_optimize_entry_offset =
      0x260;
  static constexpr dart::compiler::target::word AOT_Thread_optimize_stub_offset =
-@@ -23910,7 +27547,7 @@ static constexpr dart::compiler::target::word AOT_Thread_end_offset = 0x68;
+@@ -23910,7 +27548,7 @@ static constexpr dart::compiler::target::word AOT_Thread_end_offset = 0x68;
  static constexpr dart::compiler::target::word
      AOT_Thread_enter_safepoint_stub_offset = 0x1e8;
  static constexpr dart::compiler::target::word
@@ -37492,7 +37523,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_exit_safepoint_stub_offset = 0x1f0;
  static constexpr dart::compiler::target::word
-@@ -23930,7 +27567,7 @@ static constexpr dart::compiler::target::word
+@@ -23930,7 +27568,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_float_zerow_address_offset = 0x2e8;
  static constexpr dart::compiler::target::word
@@ -37501,7 +37532,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_interpret_call_entry_point_offset = 0x2a8;
  static constexpr dart::compiler::target::word
-@@ -23938,10 +27575,10 @@ static constexpr dart::compiler::target::word
+@@ -23938,10 +27576,10 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_invoke_dart_code_stub_offset = 0xd0;
  static constexpr dart::compiler::target::word
@@ -37515,7 +37546,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_field_table_values_offset = 0x78;
  static constexpr dart::compiler::target::word
-@@ -23951,9 +27588,9 @@ static constexpr dart::compiler::target::word
+@@ -23951,9 +27589,9 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_lazy_specialize_type_test_stub_offset = 0x1e0;
  static constexpr dart::compiler::target::word
@@ -37527,7 +37558,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_megamorphic_call_checked_entry_offset = 0x250;
  static constexpr dart::compiler::target::word
-@@ -24007,11 +27644,11 @@ static constexpr dart::compiler::target::word
+@@ -24007,11 +27645,11 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_resume_interpreter_adjusted_entry_point_offset = 0x288;
  static constexpr dart::compiler::target::word AOT_Thread_resume_pc_offset =
@@ -37542,7 +37573,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_shared_field_table_values_offset = 0x80;
  static constexpr dart::compiler::target::word
-@@ -24021,9 +27658,9 @@ static constexpr dart::compiler::target::word
+@@ -24021,9 +27659,9 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Thread_stack_limit_offset =
      0x48;
  static constexpr dart::compiler::target::word
@@ -37554,7 +37585,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_stack_overflow_shared_with_fpu_regs_entry_point_offset = 0x248;
  static constexpr dart::compiler::target::word
-@@ -24034,38 +27671,38 @@ static constexpr dart::compiler::target::word
+@@ -24034,38 +27672,38 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Thread_stack_overflow_shared_without_fpu_regs_stub_offset = 0x190;
  static constexpr dart::compiler::target::word
@@ -37608,7 +37639,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_Thread_write_barrier_entry_point_offset = 0x200;
  static constexpr dart::compiler::target::word
-@@ -24073,18 +27710,18 @@ static constexpr dart::compiler::target::word
+@@ -24073,18 +27711,18 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Thread_heap_base_offset =
      0x58;
  static constexpr dart::compiler::target::word AOT_Thread_next_task_id_offset =
@@ -37633,7 +37664,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_TsanUtils_setjmp_function_offset = 0x0;
  static constexpr dart::compiler::target::word
-@@ -24184,8 +27821,10 @@ static constexpr dart::compiler::target::word AOT_Code_entry_point_offset[] = {
+@@ -24184,8 +27822,10 @@ static constexpr dart::compiler::target::word AOT_Code_entry_point_offset[] = {
      0x8, 0x18, 0x10, 0x20};
  static constexpr dart::compiler::target::word
      AOT_Thread_write_barrier_wrappers_thread_offset[] = {
@@ -37646,7 +37677,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_AbstractType_InstanceSize =
      0x20;
  static constexpr dart::compiler::target::word AOT_ApiError_InstanceSize = 0x10;
-@@ -24314,62 +27953,62 @@ static constexpr dart::compiler::target::word AOT_WeakReference_InstanceSize =
+@@ -24314,62 +27954,62 @@ static constexpr dart::compiler::target::word AOT_WeakReference_InstanceSize =
  static constexpr dart::compiler::target::word
      AOT_WeakSerializationReference_InstanceSize = 0x10;
  #endif  // defined(PRODUCT) &&
@@ -37728,7 +37759,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -24416,17 +28055,17 @@ static constexpr dart::compiler::target::word
+@@ -24416,17 +28056,17 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word AOT_Heap_kNewAllocatableSize =
      0x40000;
  static constexpr dart::compiler::target::word
@@ -37751,7 +37782,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_NativeArguments_kArgcBitsPos =
      0x0;
  static constexpr dart::compiler::target::word
-@@ -24454,9 +28093,9 @@ static constexpr dart::compiler::target::word AOT_String_kMaxElements =
+@@ -24454,9 +28094,9 @@ static constexpr dart::compiler::target::word AOT_String_kMaxElements =
  static constexpr dart::compiler::target::word
      AOT_Symbols_kNumberOfOneCharCodeSymbols = 0x100;
  static constexpr dart::compiler::target::word
@@ -37763,7 +37794,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SubtypeTestCache_kFunctionTypeArguments = 0x3;
  static constexpr dart::compiler::target::word
-@@ -24533,10 +28172,6 @@ static constexpr dart::compiler::target::word
+@@ -24533,10 +28173,6 @@ static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagPos = 0xc;
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagSize = 0x14;
@@ -37774,7 +37805,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedPcDescriptors_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word
-@@ -24553,17 +28188,17 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
+@@ -24553,17 +28189,17 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
  static constexpr dart::compiler::target::word AOT_VMTag_kRuntimeTagId = 0xd;
  static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
@@ -37798,7 +37829,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_ArgumentsDescriptor_named_entry_size = 0x8;
  static constexpr dart::compiler::target::word
-@@ -24571,759 +28206,755 @@ static constexpr dart::compiler::target::word
+@@ -24571,759 +28207,755 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_ArgumentsDescriptor_position_offset = 0x4;
  static constexpr dart::compiler::target::word
@@ -38936,7 +38967,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_CallbackContext_kNumIntegerArguments = 0x8;
  static constexpr dart::compiler::target::word
-@@ -25334,7 +28965,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
+@@ -25334,7 +28966,7 @@ static constexpr dart::compiler::target::word AOT_CallbackMetadata_kTailCall =
  static constexpr dart::compiler::target::word AOT_CallbackMetadata_kCallRet4 =
      0x2;
  static constexpr dart::compiler::target::word AOT_Context_kMaxElements =
@@ -38945,7 +38976,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_Class_kNoTypeArguments = -1;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word AOT_Function_kKindBitsSize = 0x5;
-@@ -25380,7 +29011,7 @@ static constexpr dart::compiler::target::word
+@@ -25380,7 +29012,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_Instructions_kBarePayloadAlignment = 0x4;
  static constexpr dart::compiler::target::word
@@ -38954,7 +38985,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word AOT_NativeArguments_kArgcBitsPos =
      0x0;
  static constexpr dart::compiler::target::word
-@@ -25390,27 +29021,27 @@ static constexpr dart::compiler::target::word
+@@ -25390,27 +29022,27 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_NativeEntry_kNumCallWrapperArguments = 0x2;
  static constexpr dart::compiler::target::word AOT_Object_kHashBits = 0x1e;
@@ -38988,7 +39019,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_SubtypeTestCache_kFunctionTypeArguments = 0x3;
  static constexpr dart::compiler::target::word
-@@ -25436,7 +29067,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
+@@ -25436,7 +29068,7 @@ static constexpr dart::compiler::target::word AOT_SubtypeTestCache_kTestResult =
  static constexpr dart::compiler::target::word
      AOT_TypeArguments_kAllDynamicHash = 0x1;
  static constexpr dart::compiler::target::word AOT_TypeArguments_kMaxElements =
@@ -38997,7 +39028,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kDelayedTypeArgumentsIndex = 0x0;
  static constexpr dart::compiler::target::word
-@@ -25456,7 +29087,7 @@ static constexpr dart::compiler::target::word
+@@ -25456,7 +29088,7 @@ static constexpr dart::compiler::target::word
  static constexpr dart::compiler::target::word
      AOT_UntaggedClosure_kLengthBitsPos = 0x5;
  static constexpr dart::compiler::target::word
@@ -39006,7 +39037,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kCardRememberedBit = 0x0;
  static constexpr dart::compiler::target::word AOT_UntaggedObject_kCanonicalBit =
-@@ -25487,6 +29118,10 @@ static constexpr dart::compiler::target::word
+@@ -25487,6 +29119,10 @@ static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagPos = 0xc;
  static constexpr dart::compiler::target::word
      AOT_UntaggedObject_kClassIdTagSize = 0x14;
@@ -39017,7 +39048,7 @@ index 0515ea04..0ff178a2 100644
  static constexpr dart::compiler::target::word
      AOT_UntaggedPcDescriptors_kKindBitsPos = 0x0;
  static constexpr dart::compiler::target::word
-@@ -25503,721 +29138,719 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
+@@ -25503,721 +29139,719 @@ static constexpr dart::compiler::target::word AOT_VMTag_kDartTagId = 0x8;
  static constexpr dart::compiler::target::word AOT_VMTag_kRuntimeTagId = 0xd;
  static constexpr dart::compiler::target::word AOT_VMTag_kNativeTagId = 0xe;
  static constexpr dart::compiler::target::word AOT_AbstractType_flags_offset =
@@ -40155,10 +40186,10 @@ index 67519a0a..289f35b3 100644
      const Register kNullReg = kTemp;
 diff --git a/runtime/vm/compiler/stub_code_compiler_loong64.cc b/runtime/vm/compiler/stub_code_compiler_loong64.cc
 new file mode 100644
-index 00000000..f1ed6b0f
+index 00000000..6b19ee2d
 --- /dev/null
 +++ b/runtime/vm/compiler/stub_code_compiler_loong64.cc
-@@ -0,0 +1,2558 @@
+@@ -0,0 +1,2562 @@
 +// Copyright (c) 2026, the Dart project authors.  Please see the AUTHORS file
 +// for details. All rights reserved. Use of this source code is governed by a
 +// BSD-style license that can be found in the LICENSE file.
@@ -41162,6 +41193,10 @@ index 00000000..f1ed6b0f
 +  __ Load(CODE_REG, Address(THR, target::Thread::deoptimize_stub_offset()));
 +  GenerateDeoptimizationSequence(assembler, kEagerDeopt);
 +  __ ret();
++}
++
++void StubCodeCompiler::GenerateInterpretedFfiCallbackTrampolineStub() {
++  __ Breakpoint();  // currently only used in ARM64 runtimes.
 +}
 +
 +void StubCodeCompiler::GenerateDispatchTableNullErrorStub() {
@@ -46564,7 +46599,7 @@ index 4a975aec..ea2eb37e 100644
    "constants_riscv.h",
    "constants_x64.cc",
 diff --git a/sdk/BUILD.gn b/sdk/BUILD.gn
-index 5864388d..6d96cf3e 100644
+index 5864388d..66f781af 100644
 --- a/sdk/BUILD.gn
 +++ b/sdk/BUILD.gn
 @@ -445,8 +445,8 @@ if (!using_sanitizer && current_os == "linux" &&
@@ -46578,7 +46613,17 @@ index 5864388d..6d96cf3e 100644
      sanitizers += [ "asan" ]
  
      # gcc tsan is broken on Ubuntu Noble.
-@@ -890,6 +890,7 @@ group("create_sdk") {
+@@ -885,11 +885,15 @@ group("create_sdk") {
+   # The cross-compilation gen_snapshot binaries do not go into the SDK itself,
+   # but are included here as dependencies for the SDK builders, which will
+   # upload them separately.
+-  if (dart_target_arch != "ia32" && dart_target_arch != "x86" &&
+-      dart_target_arch != "arm") {
++  # They are only meaningful in a host (x64) build: a cross build such as
++  # loong64 would compile e.g. the x64 variant with the loong64 toolchain and
++  # fail with "Mismatched Host/Target architectures".
++  if (target_cpu == "x64" && dart_target_arch != "ia32" &&
++      dart_target_arch != "x86" && dart_target_arch != "arm") {
      public_deps += [
        "../runtime/bin:gen_snapshot_product_linux_arm",
        "../runtime/bin:gen_snapshot_product_linux_arm64",
