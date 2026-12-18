@@ -151,6 +151,16 @@ jobs:
           # 3. restore vulkan-deps (shaderc / impellerc need spirv-tools etc.)
           #    gclient_eval only accepts literals, so inject entries into the
           #    deps dict literal instead of calling deps.update().
+          # 4. abseil-cpp: denial's DEPS points at upstream abseil, which ships
+          #    neither GN files nor Flutter's absl/container/linked_hash_map.h.
+          #    Use the same chromium mirror + revision upstream Flutter pins.
+          import re
+          c = re.sub(
+              r"'engine/src/third_party/abseil-cpp':\s*'[^']*'",
+              "'engine/src/third_party/abseil-cpp': "
+              "'https://chromium.googlesource.com/chromium/src/third_party/"
+              "abseil-cpp@ff6e8ce3e932c16cebd1611c8fc42c45080a0e55'",
+              c)
           if 'vulkan-deps' not in c:
               extra = {
                   'engine/src/flutter/third_party/vulkan-deps':
