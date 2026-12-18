@@ -5,7 +5,13 @@
 re2_base = "//flutter/third_party/re2"
 
 config("re2_config") {
-  include_dirs = [ "$re2_base" ]  # Relative to the BUILD.gn file
+  # re2 includes abseil as "absl/...", so the abseil root must be an include
+  # dir. denial's DEPS swaps abseil for the chromium mirror, whose GN targets
+  # do not propagate that include dir publicly.
+  include_dirs = [
+    "$re2_base",
+    "//third_party/abseil-cpp",
+  ]
 }
 
 source_set("re2") {

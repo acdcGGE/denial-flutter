@@ -591,7 +591,7 @@ jobs:
           # font-subset.zip is not built: it needs gen/const_finder.dart.snapshot,
           # and the cross-built clang_x64/dartvm (linux_simloong64) crashes with
           # SIGSEGV on the x64 runner, so that host tool cannot be produced.
-          ninja -C out/build \
+          ninja -k 0 -C out/build \
             "zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip"
 
       # ── Verify ─────────────────────────────────────────────────────────
