@@ -29,6 +29,7 @@ class BuildLinuxCommand extends BuildSubCommand {
     final OperatingSystemUtils os = toolContext.os;
     final TargetPlatform defaultTargetPlatform = switch (os.hostPlatform) {
       HostPlatform.linux_arm64 => TargetPlatform.linux_arm64,
+      HostPlatform.linux_loong64 => TargetPlatform.linux_loong64,
       HostPlatform.linux_riscv64 => TargetPlatform.linux_riscv64,
       _ => TargetPlatform.linux_x64,
     };
@@ -37,6 +38,7 @@ class BuildLinuxCommand extends BuildSubCommand {
       defaultsTo: defaultTargetPlatform,
       values: const <TargetPlatform>[
         TargetPlatform.linux_arm64,
+        TargetPlatform.linux_loong64,
         TargetPlatform.linux_x64,
         TargetPlatform.linux_riscv64,
       ],
@@ -114,6 +116,14 @@ class BuildLinuxCommand extends BuildSubCommand {
     if (os.hostPlatform == HostPlatform.linux_x64 && targetPlatform == TargetPlatform.linux_arm64) {
       throwToolExit(
         'Cross-build from Linux x64 host to Linux arm64 target is not currently supported.',
+      );
+    }
+    // Building for loong64 (on a non-loong64 host) is experimental
+    if (_operatingSystemUtils.hostPlatform != HostPlatform.linux_loong64 &&
+        targetPlatform == TargetPlatform.linux_loong64 &&
+        !featureFlags.isLoong64SupportEnabled) {
+      throwToolExit(
+        'Building for Linux loong64 is currently an experimental feature. To enable, run "flutter config --enable-loong64"',
       );
     }
     // Building for riscv64 (on a non-riscv64 host) is experimental

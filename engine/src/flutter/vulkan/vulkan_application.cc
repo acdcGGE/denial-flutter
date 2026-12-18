@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "vulkan_application.h"
+#include <cstring>
 
 #include <utility>
 #include <vector>

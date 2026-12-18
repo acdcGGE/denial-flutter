@@ -1,0 +1,27 @@
+# libjpeg-turbo — prebuilt from sysroot.
+# Use plain lib names so each toolchain resolves from its own sysroot.
+
+config("libjpeg_config") {
+  include_dirs = [ "src/src" ]
+  defines = [
+    "WITH_SIMD",
+    "NO_GETENV",
+  ]
+}
+
+config("libjpeg_link") {
+  libs = [ "jpeg" ]
+}
+
+source_set("simd") {
+  sources = []
+  configs += [ ":libjpeg_config" ]
+}
+
+source_set("libjpeg") {
+  sources = []
+  all_dependent_configs = [ ":libjpeg_link" ]
+  configs += [ ":libjpeg_config" ]
+  public_configs = [ ":libjpeg_config" ]
+  deps = [ ":simd" ]
+}

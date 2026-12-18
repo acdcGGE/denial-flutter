@@ -1,0 +1,4 @@
+# Stub: ocmock is darwin test framework
+source_set("ocmock") {
+  sources = []
+}

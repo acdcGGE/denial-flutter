@@ -1,0 +1,596 @@
+name: loong64 engine build
+
+# Builds Flutter engine for Linux LoongArch64 from denial-flutter fork.
+# Based on acdcGGE/flutter-ci loong64-engine-archives workflow.
+
+on:
+  push:
+    branches:
+      - loong64-cross-build
+      - denial/*
+  workflow_dispatch:
+    inputs:
+      flutter-ref:
+        description: "Flutter repo ref (commit or branch)"
+        required: false
+        default: "loong64-cross-build"
+      runtime-mode:
+        description: "Build mode: release, profile, debug, or all"
+        required: false
+        default: "all"
+
+env:
+  DEPOT_TOOLS_UPDATE: "1"
+  XZ_DEFAULTS: "-T 0"
+
+concurrency:
+  group: loong64-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: "linux-loong64-${{ matrix.mode }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [debug, profile, release]
+    steps:
+      # ── Checkout workflow repo (for tooling + patches) ──────────────
+      - uses: actions/checkout@v4
+        with:
+          path: workflow-src
+          submodules: false
+
+      # ── System deps ───────────────────────────────────────────────────
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build zip unzip curl ca-certificates git \
+            build-essential file pkg-config python3 python3-pip \
+            xz-utils zstd rsync
+
+      # Host toolchain compiles against the host /usr (build.sh convention),
+      # so the .pc files and headers must come from the runner itself.
+      - name: Install linux desktop dev packages
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            libfreetype-dev libfontconfig1-dev libglib2.0-dev libgtk-3-dev \
+            libx11-dev libxext-dev libxrandr-dev libxfixes-dev libxi-dev \
+            libxcursor-dev libxinerama-dev libxkbcommon-dev libwayland-dev \
+            libdrm-dev libgbm-dev libgl-dev libegl-dev libgles-dev \
+            libepoxy-dev libasound2-dev libjsoncpp-dev
+          # build/config/linux/pkg-config.py only searches
+          # <sysroot>/usr/lib/pkgconfig and <sysroot>/usr/share/pkgconfig,
+          # while Ubuntu keeps .pc files in the multiarch dir.
+          sudo mkdir -p /usr/lib/pkgconfig
+          sudo find /usr/lib/x86_64-linux-gnu/pkgconfig -name '*.pc' \
+            -exec ln -sfn {} /usr/lib/pkgconfig/ \;
+          pkg-config --variable=prefix freetype2
+
+      # ── Jammy compat libs (prebuilt clang links to libicu70) ────────
+      - name: Install jammy compat libs for prebuilt clang
+        run: |
+          set -euo pipefail
+          CAND=$(grep -h -m1 '^URIs:' /etc/apt/sources.list.d/*.sources 2>/dev/null | awk '{print $2}')
+          case "$CAND" in mirror+file:*) CAND=$(cat "${CAND#mirror+file:}") ;; esac
+          BASE=""
+          for b in $CAND https://archive.ubuntu.com/ubuntu; do
+            if curl -fsSL "$b/dists/jammy/main/binary-amd64/Packages.gz" -o /tmp/p.gz; then
+              BASE="$b"; break
+            fi
+          done
+          [ -n "$BASE" ] || { echo "no reachable jammy mirror"; exit 1; }
+          > /tmp/Packages
+          for pocket in jammy jammy-updates jammy-security; do
+            curl -fsSL "$BASE/dists/$pocket/main/binary-amd64/Packages.gz" | gzip -dc >> /tmp/Packages || true
+          done
+          sudo mkdir -p /opt/jammy-compat
+          for p in libicu70 libxml2; do
+            FILE=$(awk -v p="$p" 'BEGIN{RS="";FS="\n"} $1=="Package: "p {for(i=1;i<=NF;i++) if ($i ~ /^Filename: /) {sub(/^Filename: /,"",$i); print $i; exit}}' /tmp/Packages)
+            echo "$p -> $FILE"
+            curl -fsSLo /tmp/pkg.deb "$BASE/$FILE"
+            rm -rf /tmp/pkgx && mkdir /tmp/pkgx
+            dpkg-deb -x /tmp/pkg.deb /tmp/pkgx
+            find /tmp/pkgx -name "*.so*" -exec sudo cp -a {} /opt/jammy-compat/ \;
+          done
+          echo "LD_LIBRARY_PATH=/opt/jammy-compat" >> "$GITHUB_ENV"
+
+      # ── Depot tools ───────────────────────────────────────────────────
+      - name: Clone depot_tools
+        run: |
+          git clone --depth 1 https://chromium.googlesource.com/chromium/tools/depot_tools.git ./depot_tools
+          echo "$PWD/depot_tools" >> "$GITHUB_PATH"
+
+      # ── Clone denial-flutter + patch DEPS ────────────────────────────
+      - name: Clone denial-flutter and patch DEPS
+        run: |
+          set -euo pipefail
+          mkdir -p flutter
+          # For workflow_dispatch use input; for push events use current commit SHA
+          ref="${{ github.event_name == 'workflow_dispatch' && inputs.flutter-ref || github.sha }}"
+          echo "Using flutter ref: $ref"
+          git clone --depth 1 https://github.com/acdcGGE/denial-flutter.git flutter
+          cd flutter
+          # Try checkout — works for branch names, tag names, or commit SHAs (after fetch)
+          if git cat-file -t "$ref" 2>/dev/null | grep -q commit; then
+            # It's a branch we got directly from clone
+            git checkout "$ref" || true
+          fi
+          # Always fetch and detach to exactly the ref
+          git fetch --depth 1 origin "$ref" || true
+          git checkout --detach "$ref"
+          cd ..
+          cp workflow-src/tooling/dot-gclient.py flutter/.gclient
+          # Patch DEPS:
+          #  1. gitee depot_tools -> chromium official
+          #  2. restore gclient_gn_args_file (stripped in denial's minimal DEPS);
+          #     gclient uses it to generate
+          #     engine/src/flutter/third_party/dart/build/config/gclient_args.gni
+          #     which dart's BUILD.gn imports. Without it GN fails with
+          #     "Can't load input file: ...gclient_args.gni".
+          python3 - <<'PY'
+          p = 'flutter/DEPS'
+          c = open(p).read()
+          c = c.replace(
+              'https://gitee.com/mirrors_chromium_googlesource/depot_tools@',
+              'https://chromium.googlesource.com/chromium/tools/depot_tools.git@')
+          if 'gclient_gn_args_file' not in c:
+              c = c.replace(
+                  'vars = {',
+                  "vars = {'checkout_llvm': False, 'build_devtools_from_sources': False, ",
+                  1)
+              c += (
+                  "\n"
+                  "gclient_gn_args_file = "
+                  "'engine/src/flutter/third_party/dart/build/config/gclient_args.gni'\n"
+                  "gclient_gn_args = ['checkout_llvm', 'build_devtools_from_sources']\n"
+              )
+          # 3. restore vulkan-deps (shaderc / impellerc need spirv-tools etc.)
+          #    gclient_eval only accepts literals, so inject entries into the
+          #    deps dict literal instead of calling deps.update().
+          if 'vulkan-deps' not in c:
+              extra = {
+                  'engine/src/flutter/third_party/vulkan-deps':
+                      'https://chromium.googlesource.com/vulkan-deps@0582f446e54aa4ea389c89cd027067ee0f5459aa',
+                  'engine/src/flutter/third_party/vulkan-deps/glslang/src':
+                      'https://flutter.googlesource.com/third_party/glslang@fdbdca9263a4c09dbfb4a51c76e3e9d9f52bc504',
+                  'engine/src/flutter/third_party/vulkan-deps/lunarg-vulkantools/src':
+                      'https://chromium.googlesource.com/external/github.com/LunarG/VulkanTools@be9744eb74f522c6829c5e8d842cc29dce8259bd',
+                  'engine/src/flutter/third_party/vulkan-deps/spirv-cross/src':
+                      'https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Cross@b8fcf307f1f347089e3c46eb4451d27f32ebc8d3',
+                  'engine/src/flutter/third_party/vulkan-deps/spirv-headers/src':
+                      'https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Headers@c63848ecf2200425511319fd8bf2c17b751e501e',
+                  'engine/src/flutter/third_party/vulkan-deps/spirv-tools/src':
+                      'https://chromium.googlesource.com/external/github.com/KhronosGroup/SPIRV-Tools@58fe144fdc8847b303be51d4f8fcc9e7da17056e',
+                  'engine/src/flutter/third_party/vulkan-deps/vulkan-headers/src':
+                      'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Headers@0307c70bfbf0646d56a604384b2a91525cefea15',
+                  'engine/src/flutter/third_party/vulkan-deps/vulkan-loader/src':
+                      'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Loader@ddaf5c7c2302b07ef2385727c9a54b073ebb563e',
+                  'engine/src/flutter/third_party/vulkan-deps/vulkan-tools/src':
+                      'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Tools@b7ae55b37cda76d16368c302f37cb0c7ea2f8409',
+                  'engine/src/flutter/third_party/vulkan-deps/vulkan-utility-libraries/src':
+                      'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-Utility-Libraries@8183a0b86632bf1107553eab1e69d7b85d455477',
+                  'engine/src/flutter/third_party/vulkan-deps/vulkan-validation-layers/src':
+                      'https://chromium.googlesource.com/external/github.com/KhronosGroup/Vulkan-ValidationLayers@9a47aeb53821f5fe54b715fa9fc9d74b66077c46',
+              }
+              pairs = ''.join('%r: %r, ' % (k, v) for k, v in extra.items())
+              c = c.replace('deps = {', 'deps = {' + pairs, 1)
+          open(p, 'w').write(c)
+          PY
+          grep -n "depot_tools\|gclient_gn_args" flutter/DEPS | head
+          cd flutter && git rev-parse HEAD
+          cd ..
+
+      # ── Gclient sync ──────────────────────────────────────────────────
+      - name: Sync flutter engine sources (gclient)
+        working-directory: flutter
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: "10"
+        run: |
+          echo "Before sync:"
+          df -h .
+          gclient sync --no-history --shallow -R -D
+          echo "After sync:"
+          du -sh .
+          df -h .
+
+      # ── Disk cleanup ──────────────────────────────────────────────────
+      - name: Remove unused dirs to save space
+        run: |
+          cd flutter
+          du -sh .
+          rm -rf engine/src/fuchsia
+          rm -rf engine/src/flutter/third_party/depot_tools
+          rm -rf engine/src/flutter/buildtools/linux-x64/clang
+          du -sh .
+          df -h .
+
+      # NOTE: no flutter-ci patches are applied here. Branch loong64-cross-build
+      # already ships the LoongArch support (tools/gn --linux-cpu loong64,
+      # build/config/sysroot.gni loong64 branch, build/toolchain/linux
+      # clang_loong64). The flutter-ci patch set conflicts with it and its
+      # "build all gen snapshots" hunk instantiates arm/arm64 toolchains that
+      # fail sysroot resolution.
+      - name: Sync patched dependencies + run hooks
+        working-directory: flutter
+        run: |
+          echo "=== Second gclient sync (post-patches, with hooks) ==="
+          gclient sync --no-history --shallow -R -D
+          echo ""
+          GNI=engine/src/flutter/third_party/dart/build/config/gclient_args.gni
+          if [ ! -f "$GNI" ]; then
+            echo "gclient did not generate $GNI — writing fallback"
+            mkdir -p "$(dirname "$GNI")"
+            {
+              echo "# This is a generated file. Do not edit."
+              echo "checkout_llvm = false"
+              echo "build_devtools_from_sources = false"
+            } > "$GNI"
+          fi
+          echo "=== gclient_args.gni (Dart needs it) ==="
+          cat "$GNI"
+
+      # ── Toolchain ─────────────────────────────────────────────────────
+      # denial-flutter DEPS stripped — missing gn CIPD entry.
+      # flutter/tools/gn.py looks for gn at engine/src/flutter/third_party/gn/gn
+      # Hosted runners can reach archive.archlinux.org (but not CIPD/GCS).
+      # We download gn binary from Arch Linux prebuilt package.
+      - name: Download gn from Arch Linux package
+        run: |
+          set -euo pipefail
+          # IMPORTANT: gn.py searches from engine/src as cwd:
+          #   SRC_ROOT = flutter/engine/src
+          #   gn binary = SRC_ROOT + '/flutter/third_party/gn/gn'
+          # Absolute path: flutter/engine/src/flutter/third_party/gn/gn
+          cd flutter/engine/src/flutter
+          GN_DIR="third_party/gn"
+          mkdir -p "$GN_DIR"
+          echo "=== Downloading gn from archive.archlinux.org ==="
+          ARCH_URL="https://archive.archlinux.org/packages/g/gn/gn-0.2540.150a9d6b-1-x86_64.pkg.tar.zst"
+          curl -fsSLo /tmp/gn.pkg.tar.zst "$ARCH_URL"
+          echo "Downloaded: $(wc -c < /tmp/gn.pkg.tar.zst) bytes"
+          mkdir -p /tmp/gn-extract
+          tar --zstd -xf /tmp/gn.pkg.tar.zst -C /tmp/gn-extract
+          cp /tmp/gn-extract/usr/bin/gn "$GN_DIR/gn"
+          chmod +x "$GN_DIR/gn"
+          echo ""
+          echo "=== Verifying gn ==="
+          echo "PWD: $(pwd)"
+          echo "File exists: $(test -f third_party/gn/gn && echo YES || echo NO)"
+          file third_party/gn/gn
+          third_party/gn/gn --version || true
+          # ALSO put it where depot_tools might look
+          mkdir -p buildtools/linux-x64
+          cp third_party/gn/gn buildtools/linux-x64/gn
+          echo "gn ready"
+
+      - name: Install LoongArch-capable clang
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/flutter
+          # flutter/tools/gn.py sets buildtools_path='//flutter/buildtools'
+          # so clang must be at buildtools/linux-x64/clang/
+          clang_dir="buildtools/linux-x64/clang"
+          mkdir -p buildtools/linux-x64  # parent dir (cleanup step only removed clang subdir)
+          rm -rf "$clang_dir"
+          mkdir -p "$clang_dir"
+          echo "Downloading dart-loong64 prebuilt clang to $clang_dir"
+          wget -qO - https://github.com/dart-loong64/buildtools/releases/latest/download/clang-linux-x64.tar.xz \
+            | tar -xJ -C "$clang_dir" --strip-components=1
+          echo ""
+          ls "$clang_dir/bin/" 2>/dev/null | head -15 || ls "$clang_dir/" | head -15
+          echo ""
+          "$clang_dir/bin/clang" --version 2>/dev/null | head -3 || find "$clang_dir" -name "clang" -type f -executable | head -1 | xargs -I{} sh -c '{} --version | head -3'
+          find "$clang_dir" -name "ld.lld" -executable 2>/dev/null | head -1 | xargs -I{} sh -c 'echo "ld.lld: {}"; {} --version 2>&1 | head -2' 2>/dev/null || true
+
+      - name: Verify toolchain layout matches gn.py expectations
+        run: |
+          echo "=== Expected paths ==="
+          cd flutter/engine/src/flutter
+          for f in third_party/gn/gn buildtools/linux-x64/clang buildtools/linux-x64/clang/bin/clang; do
+            if [ -e "$f" ]; then echo "  ✅ $f"; else echo "  ❌ MISSING: $f"; fi
+          done
+          echo ""
+          echo "gn version:"
+          third_party/gn/gn --version
+          echo ""
+          echo "clang dir:"
+          ls -d buildtools/linux-x64/clang/*/ 2>/dev/null || ls buildtools/linux-x64/clang/ | head -5
+
+      - name: Install Linux sysroots
+        working-directory: flutter/engine/src/build/linux/sysroot_scripts
+        run: |
+          python3 install-sysroot.py --arch=amd64
+          python3 install-sysroot.py --arch=loong64
+
+      # ── Stubs for third_party packages stripped from denial's DEPS ─────
+      # Ported from denial contrib/loong64/build.sh:
+      # upstream GitHub mirrors of third_party repos lack the GN build files
+      # that only exist in Flutter's internal mirror. The fork ships them
+      # under engine/src/flutter/loong64/.
+      - name: Apply loong64 third_party support files
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/flutter
+          TP=third_party
+          L=loong64
+
+          # flutter sources reference third_party/icu/source, upstream repo is icu4c/source
+          ln -sfn icu4c/source "$TP/icu/source"
+
+          # BUILD.gn files missing from upstream third_party mirrors
+          if [ -d "$L/third_party_gn" ]; then
+            cd "$L/third_party_gn"
+            while IFS= read -r f; do
+              mkdir -p "../../$TP/$(dirname "$f")"
+              cp -f "$f" "../../$TP/$f"
+            done < <(find . -name BUILD.gn)
+            [ -f flatbuffers/copy_flatc.py ] && cp -f flatbuffers/copy_flatc.py "../../$TP/flatbuffers/"
+            cd ../..
+          fi
+
+          # arch-recognition source files (e.g. boringssl target.h for loongarch64)
+          if [ -d "$L/third_party_files" ]; then
+            cd "$L/third_party_files"
+            while IFS= read -r f; do
+              mkdir -p "../../$TP/$(dirname "$f")"
+              cp -f "$f" "../../$TP/$f"
+            done < <(find . -type f)
+            cd ../..
+          fi
+
+          # swiftshader triggers LLVM asserts on loong64 and is test-only
+          if [ -d "$L/third_party_stubs/swiftshader" ]; then
+            rm -rf "$TP/swiftshader"
+            cp -a "$L/third_party_stubs/swiftshader" "$TP/swiftshader"
+          fi
+
+          # icudtl.dat shipped with the loong64 support dir
+          mkdir -p "$TP/icu/flutter"
+          [ -f "$TP/icu/flutter/icudtl.dat" ] || cp -f "$L/icu/flutter/icudtl.dat" "$TP/icu/flutter/icudtl.dat"
+
+          # host toolchain must NOT use the downloaded bullseye sysroot:
+          # its libstdc++ 10 lacks std::bit_cast, which dart's globals.h
+          # requires. build.sh points this sysroot at the host /usr instead.
+          HOST_SYSROOT=../build/linux/debian_bullseye_amd64-sysroot
+          rm -rf "$HOST_SYSROOT"
+          mkdir -p "$HOST_SYSROOT"
+          ln -sfn /usr "$HOST_SYSROOT/usr"
+          ln -sfn /lib "$HOST_SYSROOT/lib"
+          ln -sfn /lib64 "$HOST_SYSROOT/lib64"
+          ls -l "$HOST_SYSROOT"
+
+          echo "=== verification ==="
+          ls "$TP/icu/BUILD.gn" "$TP/swiftshader/BUILD.gn" "$TP/angle/BUILD.gn" "$TP/zlib/BUILD.gn"
+
+      # impeller's gles backend lists ANGLE headers as sources on non-android
+      # targets; denial's DEPS has no angle checkout at all, so fetch just the
+      # public headers (partial clone, a couple of MB).
+      - name: Fetch ANGLE headers for impeller gles backend
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/angle
+          git clone --filter=blob:none --sparse --depth 1 \
+            https://github.com/google/angle /tmp/angle
+          cd /tmp/angle
+          git sparse-checkout set include
+          ANGLE="$GITHUB_WORKSPACE/flutter/engine/src/flutter/third_party/angle"
+          mkdir -p "$ANGLE"
+          cp -a include "$ANGLE/"
+          ls -la "$ANGLE/include/GLES2/gl2ext.h" "$ANGLE/include/GLES3/gl3.h"
+
+      # Ported from build.sh ensure_tool_dart(): gclient's download_dart_sdk
+      # hook is gone with the stripped DEPS, but ninja's bootstrap_compile_platform
+      # needs an x64 host Dart SDK at third_party/dart/tools/sdks/dart-sdk.
+      - name: Install host Dart SDK for engine bootstrap
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/flutter/third_party/dart
+          # CIPD devtools sources are unreachable; dart's root pubspec uses a
+          # path dependency on third_party/devtools/devtools_shared. Same
+          # minimal stub that build.sh generates.
+          dev=third_party/devtools/devtools_shared
+          if [ ! -f "$dev/pubspec.yaml" ]; then
+            mkdir -p "$dev/lib"
+            printf "name: devtools_shared\nversion: 1.0.0\nenvironment:\n  sdk: '>=3.11.0 <4.0.0'\n" > "$dev/pubspec.yaml"
+            printf '// Stub for devtools_shared\nlibrary devtools_shared;\n' > "$dev/lib/devtools_shared.dart"
+          fi
+          if [ ! -x tools/sdks/dart-sdk/bin/dart ]; then
+            mkdir -p tools/sdks
+            url="https://storage.googleapis.com/dart-archive/channels/stable/release/3.13.4/sdk/dartsdk-linux-x64-release.zip"
+            mirror="https://storage.flutter-io.cn/dart-archive/channels/stable/release/3.13.4/sdk/dartsdk-linux-x64-release.zip"
+            echo "Downloading Dart SDK 3.13.4 (x64 host)"
+            curl -fL --retry 3 -o /tmp/dartsdk.zip "$url" || \
+              curl -fL --retry 3 -o /tmp/dartsdk.zip "$mirror"
+            unzip -q -o /tmp/dartsdk.zip -d tools/sdks
+          fi
+          tools/sdks/dart-sdk/bin/dart --version
+          echo "=== dart pub get (package_config.json, hooks are stripped) ==="
+          tools/sdks/dart-sdk/bin/dart pub get
+
+      # The CI loong64 sysroot's libstdc++ headers don't export the C99 spellings
+      # (std::cosf, std::sinf, ...) that impeller uses; the device rootfs used by
+      # local builds does. Rewrite to the global C names (identical semantics).
+      - name: Normalize std::<name>f math calls for sysroot libstdc++
+        run: |
+          cd flutter/engine/src/flutter
+          grep -rlE "std::(acos|asin|atan|atan2|cos|sin|tan|sqrt|fabs|floor|ceil|round|pow|exp|log|log2|log10|fmod|hypot|copysign)f\(" \
+            --include="*.h" --include="*.cc" . \
+            | xargs -r sed -i -E 's/std::(acos|asin|atan|atan2|cos|sin|tan|sqrt|fabs|floor|ceil|round|pow|exp|log|log2|log10|fmod|hypot|copysign)f\(/\1f(/g'
+          echo "remaining std::<name>f occurrences:"
+          grep -rE "std::(acos|asin|atan|atan2|cos|sin|tan|sqrt|fabs|floor|ceil|round|pow|exp|log|log2|log10|fmod|hypot|copysign)f\(" \
+            --include="*.h" --include="*.cc" . | wc -l
+
+      # The fork commented out the pango autoptr fallbacks assuming a pango
+      # 1.58+ sysroot, but the trixie loong64 sysroot ships pango 1.56.3,
+      # whose pango-context.h has no G_DEFINE_AUTOPTR_CLEANUP_FUNC(PangoContext).
+      # Restore it behind a version guard (atk 2.56 already provides AtkObject).
+      - name: Patch pango autoptr fallback for sysroot pango
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/flutter
+          python3 - <<'PY'
+          p = 'shell/platform/linux/fl_accessible_text_field.cc'
+          c = open(p).read()
+          anchor = '// G_DEFINE_AUTOPTR_CLEANUP_FUNC(PangoContext, g_object_unref)'
+          guard = '#if !PANGO_VERSION_CHECK(1, 58, 0)'
+          if anchor in c and guard not in c:
+              c = c.replace(
+                  anchor,
+                  anchor + '\n' + guard +
+                  '\nG_DEFINE_AUTOPTR_CLEANUP_FUNC(PangoContext, g_object_unref)\n#endif',
+                  1)
+              open(p, 'w').write(c)
+          print('pango fallback applied:', guard in open(p).read())
+          PY
+
+      # ICU renames every entry point per major version, so the header version
+      # must match the libicu that gets linked. The bundled DEPS ICU is 80 while
+      # the loong64 sysroot ships 76 and the x64 host has 74: including the
+      # bundled headers breaks the host tools at runtime
+      # (undefined symbol udata_setCommonData_80). Consume ICU through
+      # <unicode/...> so each toolchain resolves its own sysroot headers.
+      - name: Point ICU includes at the toolchain sysroot
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/flutter
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          files = [
+              'lib/ui/text/paragraph_builder.cc',
+              'txt/src/txt/paragraph_builder.cc',
+              'fml/icu_util.cc',
+          ]
+          pattern = re.compile(
+              r'#include "third_party/icu/source/(?:common|i18n)/unicode/([\w.]+)"')
+
+          def rewrite(match):
+              return '#include <unicode/%s>' % match.group(1)
+
+          for name in files:
+              path = pathlib.Path(name)
+              source = path.read_text()
+              updated = pattern.sub(rewrite, source)
+              if updated != source:
+                  path.write_text(updated)
+              print(name, 'rewritten' if updated != source else 'unchanged')
+          PY
+          echo "remaining in-tree ICU includes in those files:"
+          grep -rn "third_party/icu" lib/ui/text/paragraph_builder.cc \
+            txt/src/txt/paragraph_builder.cc fml/icu_util.cc || echo "  none"
+
+      # ── GN + Ninja build ───────────────────────────────────────────────
+      - name: Configure engine (gn)
+        working-directory: flutter/engine/src
+        run: |
+          set +e
+          echo "=== gn checks ==="
+          for p in flutter/tools/gn flutter/third_party/gn/gn flutter/buildtools/linux-x64/gn; do
+            if [ -e "$p" ]; then echo "  ✅ $p exists"; else echo "  ❌ $p MISSING"; fi
+          done
+          echo ""
+          echo "=== clang checks ==="
+          for p in flutter/buildtools/linux-x64/clang flutter/buildtools/linux-x64/clang/bin/clang; do
+            if [ -e "$p" ]; then echo "  ✅ $p exists"; else echo "  ❌ $p MISSING"; fi
+          done
+          echo ""
+          echo "=== Running flutter/tools/gn ==="
+          echo "Logs saved to /tmp/gn.log for artifact upload"
+          flutter/tools/gn \
+            --target-os linux \
+            --linux-cpu loong64 \
+            --runtime-mode ${{ matrix.mode }} \
+            --target-dir build \
+            --no-build-glfw-shell \
+            --no-build-embedder-examples \
+            --no-enable-unittests \
+            --enable-fontconfig \
+            --no-goma \
+            --no-stripped \
+            > /tmp/gn.log 2>&1
+          EXIT_CODE=$?
+          echo ""
+          echo "=== GN EXIT CODE: $EXIT_CODE ==="
+          echo ""
+          echo "=== GN LOG (first 80 lines) ==="
+          head -80 /tmp/gn.log
+          echo ""
+          echo "=== GN LOG (last 80 lines) ==="
+          tail -80 /tmp/gn.log
+          echo ""
+          exit $EXIT_CODE
+
+      - name: Upload GN debug log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gn-debug-${{ matrix.mode }}
+          path: /tmp/gn.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      # denial's flatbuffers BUILD.gn replaces the real flatc target with a
+      # copy of a prebuilt binary at /tmp/flatc (builder had one). Build it
+      # from the vendored sources so the version matches the runtime headers.
+      - name: Build flatc from vendored flatbuffers
+        run: |
+          set -euo pipefail
+          FB=flutter/engine/src/flutter/third_party/flatbuffers
+          if ! command -v cmake >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y cmake
+          fi
+          cmake -G Ninja -S "$FB" -B /tmp/flatc-build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DFLATBUFFERS_BUILD_TESTS=OFF \
+            -DFLATBUFFERS_BUILD_FLATLIB=OFF \
+            -DFLATBUFFERS_BUILD_FLATHASH=OFF
+          cmake --build /tmp/flatc-build --target flatc -j"$(nproc)"
+          cp /tmp/flatc-build/flatc /tmp/flatc
+          chmod +x /tmp/flatc
+          /tmp/flatc --version
+
+      - name: Build engine archives (ninja)
+        working-directory: flutter/engine/src
+        run: |
+          set -euo pipefail
+          echo "Building loong64 ${{ matrix.mode }}"
+          # impeller flatbuffers actions invoke ./clang_x64/flatc relative to
+          # the out dir; the flatc action drops the binary at out/build/flatc.
+          mkdir -p out/build/clang_x64
+          ln -sfn ../flatc out/build/clang_x64/flatc
+          # font-subset.zip is not built: it needs gen/const_finder.dart.snapshot,
+          # and the cross-built clang_x64/dartvm (linux_simloong64) crashes with
+          # SIGSEGV on the x64 runner, so that host tool cannot be produced.
+          ninja -C out/build \
+            "zip_archives/linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip"
+
+      # ── Verify ─────────────────────────────────────────────────────────
+      - name: Verify archives
+        run: |
+          set -euo pipefail
+          cd flutter/engine/src/out/build/zip_archives
+          find . -name "*.zip" -printf "%s %p\n" | sort -n
+          Z="linux-loong64-${{ matrix.mode }}/linux-loong64-flutter-gtk.zip"
+          unzip -l "$Z"
+          SO=$(unzip -Z1 "$Z" | grep -m1 'libflutter_linux_gtk\.so$') || true
+          if [ -z "$SO" ]; then
+            echo "engine library missing from $Z"
+            exit 1
+          fi
+          unzip -p "$Z" "$SO" | file -
+
+      # ── Upload artifacts ───────────────────────────────────────────────
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-archives-loong64-${{ matrix.mode }}
+          path: flutter/engine/src/out/build/zip_archives
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 9

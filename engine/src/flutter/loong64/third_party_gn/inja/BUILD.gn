@@ -1,0 +1,8 @@
+config("inja_public") {
+  include_dirs = [ "include" ]
+}
+
+source_set("inja") {
+  sources = []
+  public_configs = [ ":inja_public" ]
+}

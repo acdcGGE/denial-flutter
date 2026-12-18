@@ -1,0 +1,65 @@
+# ICU (International Components for Unicode) — prebuilt from sysroot.
+# Use plain lib names so each toolchain resolves from its own sysroot.
+
+config("icuuc_link") {
+  libs = [ "icuuc" ]
+}
+
+config("icui18n_link") {
+  libs = [ "icui18n" ]
+}
+
+config("icudata_link") {
+  libs = [ "icudata" ]
+}
+
+source_set("icuuc") {
+  sources = []
+  all_dependent_configs = [ ":icuuc_link" ]
+  include_dirs = [ "source/common" ]
+}
+
+source_set("icui18n") {
+  sources = []
+  all_dependent_configs = [ ":icui18n_link" ]
+  include_dirs = [ "source/i18n", "source/common" ]
+}
+
+# icudata is required at link/runtime for ICU data tables.
+source_set("icudata") {
+  sources = []
+  all_dependent_configs = [ ":icudata_link" ]
+}
+
+# Header-only alias target used by skunicode and other consumers
+# that only need ICU headers, no link dep.
+source_set("headers") {
+  sources = []
+  include_dirs = [ "source/common", "source/i18n" ]
+}
+
+# Hidden-visibility aliases — GN cannot express symbol visibility on
+# prebuilt targets, so these just forward to the prebuilt targets.
+group("icuuc_hidden_visibility") {
+  public_deps = [ ":icuuc" ]
+}
+
+group("icui18n_hidden_visibility") {
+  public_deps = [ ":icui18n" ]
+}
+
+# Umbrella target — matches upstream consumer usage like "//flutter/third_party/icu".
+group("icu") {
+  public_deps = [ ":icuuc", ":icui18n" ]
+}
+
+# Config used by fml and other targets that only include ICU headers.
+# The bundled upstream headers are ICU 80 while each toolchain's sysroot ships
+# its own prebuilt libicu (76 for the loong64 sysroot, 74 on the x64 host).
+# ICU renames every entry point per version, so mixing bundled headers with the
+# sysroot library breaks the host tools at runtime (udata_setCommonData_80) and
+# the target link. Consumers therefore include <unicode/...> and resolve the
+# headers from their own sysroot.
+config("icu_config") {
+  defines = [ "U_ENABLE_DYNAMIC_LOADING=0" ]
+}

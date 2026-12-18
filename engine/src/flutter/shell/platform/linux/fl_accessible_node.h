@@ -13,11 +13,10 @@
 
 G_BEGIN_DECLS
 
-// ATK g_autoptr macros weren't added until 2.37. Add them manually.
-// https://gitlab.gnome.org/GNOME/atk/-/issues/10
-#if !ATK_CHECK_VERSION(2, 37, 0)
-G_DEFINE_AUTOPTR_CLEANUP_FUNC(AtkObject, g_object_unref)
-#endif
+// Sysroot atk 2.62+ already provides AtkObject autocleanup.
+// #if !ATK_CHECK_VERSION(2, 37, 0)
+// G_DEFINE_AUTOPTR_CLEANUP_FUNC(AtkObject, g_object_unref)
+// #endif
 
 G_DECLARE_DERIVABLE_TYPE(FlAccessibleNode,
                          fl_accessible_node,

@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include "impeller/tessellator/tessellator_libtess.h"
+#include <climits>
+#include <cstring>
 
 #include "impeller/tessellator/path_tessellator.h"
 #include "third_party/libtess2/Include/tesselator.h"

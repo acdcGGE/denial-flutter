@@ -86,6 +86,7 @@ config("relative_paths") {
     # prefix matching absolute_path and hence be mapped to relative_path
     # in the debugging information, so this should actually be
     # superfluous for purposes of the debugging information.
-    "-no-canonical-prefixes",
+    # DISABLED for loong64 build: clang 23 with --sysroot misbehaves with this flag
+    # "-no-canonical-prefixes",
   ]
 }

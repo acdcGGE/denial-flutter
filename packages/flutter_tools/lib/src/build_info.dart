@@ -712,6 +712,7 @@ enum TargetPlatform {
   darwin('darwin'),
   linux_x64('linux-x64'),
   linux_arm64('linux-arm64'),
+  linux_loong64('linux-loong64'),
   linux_riscv64('linux-riscv64'),
   windows_x64('windows-x64'),
   windows_arm64('windows-arm64'),
@@ -743,6 +744,7 @@ enum TargetPlatform {
       'darwin' || 'darwin-x64' || 'darwin-arm64' => TargetPlatform.darwin,
       'linux-x64' => TargetPlatform.linux_x64,
       'linux-arm64' => TargetPlatform.linux_arm64,
+      'linux-loong64' => TargetPlatform.linux_loong64,
       'linux-riscv64' => TargetPlatform.linux_riscv64,
       'windows-x64' => TargetPlatform.windows_x64,
       'windows-arm64' => TargetPlatform.windows_arm64,
@@ -772,6 +774,7 @@ enum TargetPlatform {
     darwin ||
     ios ||
     linux_arm64 ||
+    linux_loong64 ||
     linux_riscv64 ||
     linux_x64 ||
     tester ||
@@ -787,7 +790,7 @@ enum TargetPlatform {
     android || android_arm || android_arm64 || android_x64 => .android,
     ios => .ios,
     darwin => .macos,
-    linux_x64 || linux_arm64 || linux_riscv64 => .linux,
+    linux_x64 || linux_arm64 || linux_loong64 || linux_riscv64 => .linux,
     windows_x64 || windows_arm64 => .windows,
     fuchsia_arm64 || fuchsia_x64 => .fuchsia,
     web_javascript => .web,
@@ -810,6 +813,7 @@ enum TargetPlatform {
   String get simpleName => switch (this) {
     linux_x64 || darwin || windows_x64 => 'x64',
     linux_arm64 || windows_arm64 => 'arm64',
+    linux_loong64 => 'loong64',
     linux_riscv64 => 'riscv64',
     android ||
     android_arm ||

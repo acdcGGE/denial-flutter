@@ -585,6 +585,7 @@ class TestFeatureFlags implements FeatureFlags {
     this.isWindowingEnabled = false,
     this.isLLDBDebuggingEnabled = false,
     this.isUISceneMigrationEnabled = false,
+    this.isLoong64SupportEnabled = false,
     this.isRiscv64SupportEnabled = false,
     this.isMacOSArm64OnlyEnabled = false,
     this.isHcppEnabled = false,
@@ -643,6 +644,9 @@ class TestFeatureFlags implements FeatureFlags {
   final bool isUISceneMigrationEnabled;
 
   @override
+  final bool isLoong64SupportEnabled;
+
+  @override
   final bool isRiscv64SupportEnabled;
 
   @override
@@ -672,6 +676,7 @@ class TestFeatureFlags implements FeatureFlags {
       windowingFeature => isWindowingEnabled,
       lldbDebugging => isLLDBDebuggingEnabled,
       uiSceneMigration => isUISceneMigrationEnabled,
+      loong64 => isLoong64SupportEnabled,
       riscv64 => isRiscv64SupportEnabled,
       macOSArm64Only => isMacOSArm64OnlyEnabled,
       recordUse => isRecordUseEnabled,
@@ -700,6 +705,7 @@ class TestFeatureFlags implements FeatureFlags {
     windowingFeature,
     lldbDebugging,
     uiSceneMigration,
+    loong64,
     riscv64,
     macOSArm64Only,
     hcpp,

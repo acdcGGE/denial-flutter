@@ -26,7 +26,9 @@ static_library("gtest") {
   # Only add the "*-all.cc" files (and no headers) to improve maintainability
   # from upstream refactoring. The "*-all.cc" files include the respective
   # source files.
-  sources = [ "googletest/src/gtest-all.cc" ]
+  sources = [
+  
+  ]
 
   public_configs = [ ":gtest_config" ]
   configs += [ ":gtest_private_config" ]
@@ -55,7 +57,9 @@ source_set("gtest_prod") {
 
 static_library("gtest_main") {
   testonly = true
-  sources = [ "googletest/src/gtest_main.cc" ]
+  sources = [
+  
+  ]
   public_deps = [ ":gtest" ]
 }
 
@@ -80,7 +84,9 @@ config("gmock_config") {
 static_library("gmock") {
   testonly = true
   public = [ "googlemock/include/gmock/gmock.h" ]
-  sources = [ "googlemock/src/gmock-all.cc" ]
+  sources = [
+  
+  ]
   public_configs = [ ":gmock_config" ]
   configs += [ ":gmock_private_config" ]
   deps = [ ":gtest" ]
@@ -88,7 +94,9 @@ static_library("gmock") {
 
 static_library("gmock_main") {
   testonly = true
-  sources = [ "googlemock/src/gmock_main.cc" ]
+  sources = [
+  
+  ]
   public_deps = [
     ":gmock",
     ":gtest",

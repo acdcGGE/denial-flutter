@@ -1,0 +1,7 @@
+# Stub: libcxx for loong64 build
+config("libcxx_config") {
+}
+
+source_set("libcxx") {
+  sources = []
+}

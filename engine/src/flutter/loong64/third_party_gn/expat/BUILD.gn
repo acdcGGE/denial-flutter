@@ -1,0 +1,16 @@
+# expat — prebuilt from sysroot.
+# Use plain lib names so each toolchain resolves from its own sysroot.
+
+config("expat_public") {
+  include_dirs = [ "expat/lib" ]
+}
+
+config("expat_link") {
+  libs = [ "expat" ]
+}
+
+source_set("expat") {
+  sources = []
+  all_dependent_configs = [ ":expat_link" ]
+  public_configs = [ ":expat_public" ]
+}

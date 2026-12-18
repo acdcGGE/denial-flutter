@@ -1,0 +1,21 @@
+# sqlite — prebuilt from sysroot.
+# Use plain lib names so each toolchain resolves from its own sysroot.
+
+config("sqlite_public") {
+  include_dirs = [ "src" ]
+}
+
+config("sqlite_link") {
+  libs = [ "sqlite3" ]
+}
+
+source_set("sqlite") {
+  sources = []
+  all_dependent_configs = [ ":sqlite_link" ]
+  public_configs = [ ":sqlite_public" ]
+}
+
+source_set("sqlite_dev") {
+  sources = []
+  include_dirs = [ "dev" ]
+}

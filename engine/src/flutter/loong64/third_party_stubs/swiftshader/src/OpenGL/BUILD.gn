@@ -1,0 +1,4 @@
+# Stub
+source_set("swiftshader_libGLESv2_static") {
+  sources = []
+}

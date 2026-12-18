@@ -48,64 +48,7 @@ source_set("flatbuffers") {
   public_configs = [ ":flatbuffers_public_configs" ]
 }
 
-executable("flatc") {
-  sources = [
-    "$_src_root/grpc/src/compiler/cpp_generator.cc",
-    "$_src_root/grpc/src/compiler/cpp_generator.h",
-    "$_src_root/grpc/src/compiler/go_generator.cc",
-    "$_src_root/grpc/src/compiler/go_generator.h",
-    "$_src_root/grpc/src/compiler/java_generator.cc",
-    "$_src_root/grpc/src/compiler/java_generator.h",
-    "$_src_root/grpc/src/compiler/python_generator.cc",
-    "$_src_root/grpc/src/compiler/python_generator.h",
-    "$_src_root/grpc/src/compiler/schema_interface.h",
-    "$_src_root/grpc/src/compiler/swift_generator.cc",
-    "$_src_root/grpc/src/compiler/swift_generator.h",
-    "$_src_root/grpc/src/compiler/ts_generator.cc",
-    "$_src_root/grpc/src/compiler/ts_generator.h",
-    "$_src_root/include/codegen/idl_namer.h",
-    "$_src_root/include/codegen/namer.h",
-    "$_src_root/include/codegen/python.cc",
-    "$_src_root/include/codegen/python.h",
-    "$_src_root/include/flatbuffers/code_generators.h",
-    "$_src_root/src/annotated_binary_text_gen.cpp",
-    "$_src_root/src/annotated_binary_text_gen.h",
-    "$_src_root/src/bfbs_gen.h",
-    "$_src_root/src/bfbs_gen_lua.cpp",
-    "$_src_root/src/bfbs_gen_lua.h",
-    "$_src_root/src/bfbs_gen_nim.cpp",
-    "$_src_root/src/bfbs_gen_nim.h",
-    "$_src_root/src/bfbs_namer.h",
-    "$_src_root/src/binary_annotator.cpp",
-    "$_src_root/src/binary_annotator.h",
-    "$_src_root/src/code_generators.cpp",
-    "$_src_root/src/file_binary_writer.cpp",
-    "$_src_root/src/file_name_saving_file_manager.cpp",
-    "$_src_root/src/file_writer.cpp",
-    "$_src_root/src/flatc.cpp",
-    "$_src_root/src/flatc_main.cpp",
-    "$_src_root/src/idl_gen_binary.cpp",
-    "$_src_root/src/idl_gen_cpp.cpp",
-    "$_src_root/src/idl_gen_csharp.cpp",
-    "$_src_root/src/idl_gen_dart.cpp",
-    "$_src_root/src/idl_gen_fbs.cpp",
-    "$_src_root/src/idl_gen_go.cpp",
-    "$_src_root/src/idl_gen_grpc.cpp",
-    "$_src_root/src/idl_gen_java.cpp",
-    "$_src_root/src/idl_gen_json_schema.cpp",
-    "$_src_root/src/idl_gen_kotlin.cpp",
-    "$_src_root/src/idl_gen_kotlin_kmp.cpp",
-    "$_src_root/src/idl_gen_lobster.cpp",
-    "$_src_root/src/idl_gen_php.cpp",
-    "$_src_root/src/idl_gen_python.cpp",
-    "$_src_root/src/idl_gen_rust.cpp",
-    "$_src_root/src/idl_gen_swift.cpp",
-    "$_src_root/src/idl_gen_ts.cpp",
-    "$_src_root/src/idl_namer.h",
-    "$_src_root/src/namer.h",
-  ]
 
-  include_dirs = [ "$_src_root/grpc" ]
-
-  deps = [ ":flatbuffers" ]
-}
+# Prebuilt flatc binary (copied manually to $root_out_dir/flatc)
+# GN action disabled here because secondary build overrides primary.
+# Binary is placed manually at build time.

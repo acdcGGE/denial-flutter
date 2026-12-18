@@ -74,6 +74,8 @@ sealed class AssetBuildTarget {
         return _linuxTarget(supportedAssetTypes, Architecture.x64, buildMode, buildDirectory);
       case TargetPlatform.linux_arm64:
         return _linuxTarget(supportedAssetTypes, Architecture.arm64, buildMode, buildDirectory);
+      case TargetPlatform.linux_loong64:
+        return _linuxTarget(supportedAssetTypes, Architecture.loong64, buildMode, buildDirectory);
       case TargetPlatform.linux_riscv64:
         return _linuxTarget(supportedAssetTypes, Architecture.riscv64, buildMode, buildDirectory);
       case TargetPlatform.windows_arm64:
@@ -436,6 +438,7 @@ List<CpuArch> _androidArchs(TargetPlatform targetPlatform, String? androidArchsE
     case TargetPlatform.fuchsia_x64:
     case TargetPlatform.ios:
     case TargetPlatform.linux_arm64:
+    case TargetPlatform.linux_loong64:
     case TargetPlatform.linux_riscv64:
     case TargetPlatform.linux_x64:
     case TargetPlatform.tester:

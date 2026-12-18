@@ -1,0 +1,16 @@
+# libpng — prebuilt from sysroot.
+# Use plain lib names so each toolchain resolves from its own sysroot.
+
+config("libpng_public") {
+  include_dirs = [ "." ]
+}
+
+config("libpng_link") {
+  libs = [ "png" ]
+}
+
+source_set("libpng") {
+  sources = []
+  all_dependent_configs = [ ":libpng_link" ]
+  public_configs = [ ":libpng_public" ]
+}

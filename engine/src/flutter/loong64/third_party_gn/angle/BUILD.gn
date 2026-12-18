@@ -1,0 +1,18 @@
+# Stub: angle removed from DEPS, not needed for Linux release
+source_set("angle") {
+  sources = []
+}
+source_set("libEGL_static") {
+  sources = []
+}
+source_set("libGLESv2_static") {
+  sources = []
+}
+source_set("libANGLE_static") {
+  sources = []
+}
+config("external_config") {
+}
+source_set("gl_prototypes") {
+  sources = []
+}

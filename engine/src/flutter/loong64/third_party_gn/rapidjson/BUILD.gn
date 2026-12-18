@@ -1,0 +1,8 @@
+config("rapidjson_public") {
+  include_dirs = [ "include" ]
+}
+
+source_set("rapidjson") {
+  sources = []
+  public_configs = [ ":rapidjson_public" ]
+}

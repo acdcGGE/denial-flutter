@@ -1,0 +1,29 @@
+# Stub for swiftshader (Vulkan/OpenGL software renderer).
+# Removed from DEPS as a CIPD package and unnecessary for release builds.
+# Provide minimal target/config definitions for GN dependency resolution.
+
+# Main swiftshader source_set (referenced by shell/common/BUILD.gn etc.)
+source_set("swiftshader") {
+  sources = []
+  include_dirs = [ "." ]
+}
+
+# swiftshader config (compiler flags) - referenced by testing/BUILD.gn
+config("swiftshader_config") {
+  cflags = []
+}
+
+# Vulkan stub library - referenced by testing/BUILD.gn for Vulkan tests
+source_set("swiftshader_libvulkan_static") {
+  sources = []
+}
+
+# OpenGL stub library - referenced by testing/BUILD.gn for GLES tests
+source_set("swiftshader_libGLESv2_static") {
+  sources = []
+}
+
+# Common stub
+source_set("swiftshader_common") {
+  sources = []
+}
