@@ -45025,10 +45025,10 @@ index 0b8c8cc2..7d02b533 100644
  #endif  // defined(TARGET_ARCH_...)
 diff --git a/runtime/vm/simulator_loong64.cc b/runtime/vm/simulator_loong64.cc
 new file mode 100644
-index 00000000..bf5862c1
+index 00000000..5d86b2fb
 --- /dev/null
 +++ b/runtime/vm/simulator_loong64.cc
-@@ -0,0 +1,1008 @@
+@@ -0,0 +1,1005 @@
 +// Copyright (c) 2017, the Dart project authors.  Please see the AUTHORS file
 +// for details. All rights reserved. Use of this source code is governed by a
 +// BSD-style license that can be found in the LICENSE file.
@@ -45255,10 +45255,6 @@ index 00000000..bf5862c1
 +
 +Simulator::~Simulator() {
 +  delete[] stack_;
-+  Isolate* isolate = Isolate::Current();
-+  if (isolate != nullptr) {
-+    isolate->set_simulator(nullptr);
-+  }
 +}
 +
 +void Simulator::PrepareCall(PreservedRegisters* preserved) {
@@ -45972,13 +45968,14 @@ index 00000000..bf5862c1
 +}
 +
 +
++// Get the active Simulator for the current thread.
 +Simulator* Simulator::Current() {
-+  Isolate* isolate = Isolate::Current();
-+  Simulator* simulator = isolate->simulator();
++  Thread* thread = Thread::Current();
++  Simulator* simulator = thread->simulator();
 +  if (simulator == nullptr) {
 +    NoSafepointScope no_safepoint;
 +    simulator = new Simulator();
-+    isolate->set_simulator(simulator);
++    thread->set_simulator(simulator);
 +  }
 +  return simulator;
 +}

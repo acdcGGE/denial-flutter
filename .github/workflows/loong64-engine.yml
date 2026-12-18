@@ -155,7 +155,9 @@ jobs:
           #    neither GN files nor Flutter's absl/container/linked_hash_map.h.
           #    Use the same chromium mirror + revision upstream Flutter pins.
           import re
-          c = re.sub(
+          # 已把 abseil 指向镜像（含 GN 文件与 absl/container/linked_hash_map.h）时不动它
+          if 'mirrors_chromium_googlesource/abseil-cpp' not in c:
+            c = re.sub(
               r"'engine/src/third_party/abseil-cpp':\s*'[^']*'",
               "'engine/src/third_party/abseil-cpp': "
               "'https://chromium.googlesource.com/chromium/src/third_party/"
