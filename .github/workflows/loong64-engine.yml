@@ -401,9 +401,9 @@ jobs:
           fi
           if [ ! -x tools/sdks/dart-sdk/bin/dart ]; then
             mkdir -p tools/sdks
-            url="https://storage.googleapis.com/dart-archive/channels/stable/release/3.13.4/sdk/dartsdk-linux-x64-release.zip"
-            mirror="https://storage.flutter-io.cn/dart-archive/channels/stable/release/3.13.4/sdk/dartsdk-linux-x64-release.zip"
-            echo "Downloading Dart SDK 3.13.4 (x64 host)"
+            url="https://storage.googleapis.com/dart-archive/channels/stable/release/3.14.3/sdk/dartsdk-linux-x64-release.zip"
+            mirror="https://storage.flutter-io.cn/dart-archive/channels/stable/release/3.14.3/sdk/dartsdk-linux-x64-release.zip"
+            echo "Downloading Dart SDK 3.14.3 (x64 host)"
             curl -fL --retry 3 -o /tmp/dartsdk.zip "$url" || \
               curl -fL --retry 3 -o /tmp/dartsdk.zip "$mirror"
             unzip -q -o /tmp/dartsdk.zip -d tools/sdks
