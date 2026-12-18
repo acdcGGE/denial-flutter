@@ -150,14 +150,6 @@ void main() {
       expect(utils.hostPlatform, HostPlatform.linux_arm64);
     });
 
-    testWithoutContext('Linux LOONG64', () async {
-      final OperatingSystemUtils utils = createOSUtils(
-        FakePlatform(),
-        currentAbi: Abi.linuxLoong64,
-      );
-      expect(utils.hostPlatform, HostPlatform.linux_loong64);
-    });
-
     testWithoutContext('Linux RISCV64', () async {
       final OperatingSystemUtils utils = createOSUtils(
         FakePlatform(),
@@ -492,6 +484,7 @@ void main() {
       expect(HostPlatform.fromOsAndArch('macos', 'arm64'), HostPlatform.darwin_arm64);
       expect(HostPlatform.fromOsAndArch('linux', 'x64'), HostPlatform.linux_x64);
       expect(HostPlatform.fromOsAndArch('linux', 'arm64'), HostPlatform.linux_arm64);
+      expect(HostPlatform.fromOsAndArch('linux', 'loong64'), HostPlatform.linux_loong64);
       expect(HostPlatform.fromOsAndArch('linux', 'riscv64'), HostPlatform.linux_riscv64);
       expect(HostPlatform.fromOsAndArch('windows', 'x64'), HostPlatform.windows_x64);
       expect(HostPlatform.fromOsAndArch('windows', 'arm64'), HostPlatform.windows_arm64);
@@ -502,6 +495,7 @@ void main() {
     });
 
     testWithoutContext('returns null for unsupported combinations', () {
+      expect(HostPlatform.fromOsAndArch('macos', 'loong64'), isNull);
       expect(HostPlatform.fromOsAndArch('macos', 'riscv64'), isNull);
       expect(HostPlatform.fromOsAndArch('fuchsia', 'x64'), isNull);
       expect(HostPlatform.fromOsAndArch('linux', 'sparc'), isNull);

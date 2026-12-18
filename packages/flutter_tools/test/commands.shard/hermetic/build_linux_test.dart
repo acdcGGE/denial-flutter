@@ -554,24 +554,8 @@ ERROR: No file or variants found for asset: images/a_dot_burr.jpeg
   testUsingContext(
     'Linux on LoongArch64 build --debug passes debug mode to cmake and ninja',
     () async {
-      final command = BuildCommand(
-        androidSdk: FakeAndroidSdk(),
-        buildSystem: TestBuildSystem.all(BuildResult(success: true)),
-        fileSystem: fileSystem,
-        logger: logger,
-        osUtils: CustomFakeOperatingSystemUtils(hostPlatform: HostPlatform.linux_loong64),
-        config: FakeConfig(),
-        platform: FakePlatform(),
-        fileSystemUtils: FakeFileSystemUtils(),
-        terminal: FakeTerminal(),
-        plistParser: FakePlistParser(),
-        processUtils: FakeProcessUtils(),
-        processManager: FakeProcessManager.any(),
-        templateRenderer: FakeTemplateRenderer(),
-        xcode: FakeXcode(),
-        artifacts: FakeArtifacts(),
-        cache: FakeCache(),
-        flutterVersion: FakeFlutterVersion(),
+      final BuildCommand command = createBuildCommand(
+        osUtils: FakeOperatingSystemUtils(hostPlatform: HostPlatform.linux_loong64),
       );
       setUpMockProjectFilesForBuild();
       processManager.addCommands(<FakeCommand>[
@@ -579,9 +563,8 @@ ERROR: No file or variants found for asset: images/a_dot_burr.jpeg
         ninjaCommand('debug', target: 'loong64'),
       ]);
 
-      await createTestCommandRunner(
-        command,
-      ).run(const <String>['build', 'linux', '--debug', '--no-pub']);
+      await createTestCommandRunner(command)
+          .run(const <String>['build', 'linux', '--debug', '--no-pub']);
     },
     overrides: <Type, Generator>{
       FileSystem: () => fileSystem,
@@ -659,24 +642,8 @@ ERROR: No file or variants found for asset: images/a_dot_burr.jpeg
   testUsingContext(
     'Linux on LoongArch64 build --profile passes profile mode to make',
     () async {
-      final command = BuildCommand(
-        androidSdk: FakeAndroidSdk(),
-        buildSystem: TestBuildSystem.all(BuildResult(success: true)),
-        fileSystem: fileSystem,
-        logger: logger,
-        osUtils: CustomFakeOperatingSystemUtils(hostPlatform: HostPlatform.linux_loong64),
-        config: FakeConfig(),
-        platform: FakePlatform(),
-        fileSystemUtils: FakeFileSystemUtils(),
-        terminal: FakeTerminal(),
-        plistParser: FakePlistParser(),
-        processUtils: FakeProcessUtils(),
-        processManager: FakeProcessManager.any(),
-        templateRenderer: FakeTemplateRenderer(),
-        xcode: FakeXcode(),
-        artifacts: FakeArtifacts(),
-        cache: FakeCache(),
-        flutterVersion: FakeFlutterVersion(),
+      final BuildCommand command = createBuildCommand(
+        osUtils: FakeOperatingSystemUtils(hostPlatform: HostPlatform.linux_loong64),
       );
       setUpMockProjectFilesForBuild();
       processManager.addCommands(<FakeCommand>[
@@ -684,9 +651,8 @@ ERROR: No file or variants found for asset: images/a_dot_burr.jpeg
         ninjaCommand('profile', target: 'loong64'),
       ]);
 
-      await createTestCommandRunner(
-        command,
-      ).run(const <String>['build', 'linux', '--profile', '--no-pub']);
+      await createTestCommandRunner(command)
+          .run(const <String>['build', 'linux', '--profile', '--no-pub']);
     },
     overrides: <Type, Generator>{
       FileSystem: () => fileSystem,
@@ -973,24 +939,8 @@ set(BINARY_NAME "fizz_bar")
   testUsingContext(
     'Linux on LOONG64 build --release passes, and check if the LinuxBuildDirectory for loong64 can be referenced correctly by using analytics',
     () async {
-      final command = BuildCommand(
-        androidSdk: FakeAndroidSdk(),
-        buildSystem: TestBuildSystem.all(BuildResult(success: true)),
-        fileSystem: fileSystem,
-        logger: logger,
+      final BuildCommand command = createBuildCommand(
         osUtils: CustomFakeOperatingSystemUtils(hostPlatform: HostPlatform.linux_loong64),
-        config: FakeConfig(),
-        platform: FakePlatform(),
-        fileSystemUtils: FakeFileSystemUtils(),
-        terminal: FakeTerminal(),
-        plistParser: FakePlistParser(),
-        processUtils: FakeProcessUtils(),
-        processManager: FakeProcessManager.any(),
-        templateRenderer: FakeTemplateRenderer(),
-        xcode: FakeXcode(),
-        artifacts: FakeArtifacts(),
-        cache: FakeCache(),
-        flutterVersion: FakeFlutterVersion(),
       );
       setUpMockProjectFilesForBuild();
       processManager.addCommands(<FakeCommand>[
@@ -1021,9 +971,8 @@ set(BINARY_NAME "fizz_bar")
         ..createSync(recursive: true)
         ..writeAsBytesSync(List<int>.filled(10000, 0));
 
-      await createTestCommandRunner(
-        command,
-      ).run(const <String>['build', 'linux', '--no-pub', '--analyze-size']);
+      await createTestCommandRunner(command)
+          .run(const <String>['build', 'linux', '--no-pub', '--analyze-size']);
 
       // check if libapp.so of "build/linux/loong64/release" directory can be referenced.
       expect(testLogger.statusText, contains('libapp.so (Dart AOT)'));
@@ -1039,7 +988,6 @@ set(BINARY_NAME "fizz_bar")
       Analytics: () => fakeAnalytics,
     },
   );
-}
 
   testUsingContext(
     'Linux on RISCV64 build --release passes, and check if the LinuxBuildDirectory for riscv64 can be referenced correctly by using analytics',

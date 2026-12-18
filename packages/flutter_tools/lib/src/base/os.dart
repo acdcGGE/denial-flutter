@@ -174,12 +174,17 @@ abstract class OperatingSystemUtils {
   /// through Rosetta translation on macOS).
   @protected
   HostPlatform get defaultHostPlatform {
+    // Stock Dart SDKs do not declare Abi.linuxLoong64; only the loong64 Dart
+    // SDK does. Match the ABI string so flutter_tools still compiles against
+    // stock Dart SDKs.
+    if (_currentAbi.toString() == 'linux_loong64') {
+      return HostPlatform.linux_loong64;
+    }
     return switch (_currentAbi) {
       Abi.macosX64 => HostPlatform.darwin_x64,
       Abi.macosArm64 => HostPlatform.darwin_arm64,
       Abi.linuxX64 => HostPlatform.linux_x64,
       Abi.linuxArm64 => HostPlatform.linux_arm64,
-      Abi.linuxLoong64 => HostPlatform.linux_loong64,
       Abi.linuxRiscv64 => HostPlatform.linux_riscv64,
       Abi.windowsX64 => HostPlatform.windows_x64,
       Abi.windowsArm64 => HostPlatform.windows_arm64,
@@ -656,6 +661,7 @@ enum HostPlatform {
       ('macos', 'arm64') => darwin_arm64,
       ('linux', 'x64') => linux_x64,
       ('linux', 'arm64') => linux_arm64,
+      ('linux', 'loong64') => linux_loong64,
       ('linux', 'riscv64') => linux_riscv64,
       ('windows', 'x64') => windows_x64,
       ('windows', 'arm64') => windows_arm64,

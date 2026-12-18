@@ -226,6 +226,16 @@ flutter:
     await runner.run(<String>['bundle', '--no-pub', '--target-platform=linux-x64']);
   });
 
+  testWithoutContext('bundle can build for Linux loong64 if feature is enabled', () async {
+    setUpMockProjectFiles();
+    final BuildBundleCommand command = createBuildBundleCommand(
+      featureFlags: TestFeatureFlags(isLinuxEnabled: true),
+    );
+    final CommandRunner<void> runner = createTestCommandRunner(command);
+
+    await runner.run(<String>['bundle', '--no-pub', '--target-platform=linux-loong64']);
+  });
+
   testWithoutContext('bundle can build for macOS if feature is enabled', () async {
     setUpMockProjectFiles();
     final BuildBundleCommand command = createBuildBundleCommand(

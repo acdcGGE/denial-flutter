@@ -142,7 +142,7 @@ FlutterCodeAssetTargetLocation targetLocationForCodeAsset(
     ),
     LookupInProcess() => const FlutterCodeAssetTargetLocation(runtimePath: NativeAssetInProcess()),
     DynamicLoadingBundled() => bundledLocationCallback(asset),
-    StaticLinking() => throw Exception(
+    _ => throw Exception(
       'Unsupported asset link mode ${linkMode.runtimeType} in asset $asset',
     ),
   };

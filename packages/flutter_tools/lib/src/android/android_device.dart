@@ -193,7 +193,8 @@ class AndroidDevice extends Device {
       CpuArch.arm64 => TargetPlatform.android_arm64,
       CpuArch.armv7 => TargetPlatform.android_arm,
       CpuArch.x64 => TargetPlatform.android_x64,
-      CpuArch.x86 || CpuArch.riscv64 || CpuArch.unknown => TargetPlatform.unsupported,
+      CpuArch.x86 || CpuArch.loong64 || CpuArch.riscv64 || CpuArch.unknown =>
+        TargetPlatform.unsupported,
     };
   }();
 
@@ -537,6 +538,7 @@ class AndroidDevice extends Device {
       case CpuArch.x64:
         break;
       case CpuArch.x86:
+      case CpuArch.loong64:
       case CpuArch.riscv64:
       case CpuArch.unknown:
         _logger.printError('Android platforms are only supported.');

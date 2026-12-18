@@ -27,6 +27,7 @@ Architecture getNativeIOSArchitecture(CpuArch cpuArch) {
     CpuArch.arm64 => Architecture.arm64,
     CpuArch.x64 => Architecture.x64,
     CpuArch.x86 ||
+    CpuArch.loong64 ||
     CpuArch.riscv64 ||
     CpuArch.unknown => throw Exception('Unknown iOS CPU arch: $cpuArch.'),
   };

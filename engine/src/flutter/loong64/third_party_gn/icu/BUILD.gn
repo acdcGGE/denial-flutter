@@ -1,5 +1,9 @@
-# ICU (International Components for Unicode) — prebuilt from sysroot.
-# Use plain lib names so each toolchain resolves from its own sysroot.
+# ICU (International Components for Unicode) — prebuilt from the toolchain sysroot.
+# Use plain lib names so each toolchain resolves its own sysroot libs, and
+# consume ICU headers through <unicode/...> (see patches/flutter/0010) so the
+# header version matches the linked libicu for both target and host toolchains.
+# The bundled third_party/icu (ICU 80) is only used to generate icudtl.dat;
+# see loong64/icu/flutter/README.md for provenance and regeneration steps.
 
 config("icuuc_link") {
   libs = [ "icuuc" ]
@@ -54,12 +58,12 @@ group("icu") {
 }
 
 # Config used by fml and other targets that only include ICU headers.
-# The bundled upstream headers are ICU 80 while each toolchain's sysroot ships
-# its own prebuilt libicu (76 for the loong64 sysroot, 74 on the x64 host).
-# ICU renames every entry point per version, so mixing bundled headers with the
-# sysroot library breaks the host tools at runtime (udata_setCommonData_80) and
-# the target link. Consumers therefore include <unicode/...> and resolve the
-# headers from their own sysroot.
+# The bundled upstream headers are ICU 80 while each toolchain's sysroot/host
+# ships its own prebuilt libicu (for example ICU 78.3 in the loong64 trixie
+# sysroot). ICU renames every entry point per version, so mixing bundled
+# headers with the sysroot library breaks the host tools at runtime
+# (udata_setCommonData_80) and the target link. Consumers therefore include
+# <unicode/...> and resolve the headers from their own sysroot.
 config("icu_config") {
   defines = [ "U_ENABLE_DYNAMIC_LOADING=0" ]
 }

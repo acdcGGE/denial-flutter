@@ -20,6 +20,7 @@ Architecture getNativeMacOSArchitecture(CpuArch cpuArch) {
     CpuArch.x64 => Architecture.x64,
     CpuArch.armv7 ||
     CpuArch.x86 ||
+    CpuArch.loong64 ||
     CpuArch.riscv64 ||
     CpuArch.unknown => throw Exception('Unknown macOS CPU arch: $cpuArch.'),
   };

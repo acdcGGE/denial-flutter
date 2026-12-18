@@ -1,6 +1,4 @@
+# Vendored loong64-capable code_assets; see third_party/code_assets/LOONG64.md.
 dependency_overrides:
   code_assets:
-    git:
-      url: https://github.com/dart-loong64/native.git
-      ref: loong64-code_assets-v1.2.1
-      path: pkgs/code_assets
+    path: third_party/code_assets

@@ -1,0 +1,35 @@
+# ICU data items bundled for Flutter on LoongArch64.
+# Kept from the original ICU 77 trim list, minus brkitr/word_ja.brk (not
+# present in ICU 80), plus the dependencies required by ICU 80's
+# brkitr/ja.res, brkitr/root.res, and zone/tzdbNames.res.
+brkitr/burmesedict.dict
+brkitr/char.brk
+brkitr/cjdict.dict
+brkitr/ja.res
+brkitr/khmerdict.dict
+brkitr/laodict.dict
+brkitr/line.brk
+brkitr/line_cj.brk
+brkitr/line_loose.brk
+brkitr/line_loose_cj.brk
+brkitr/line_loose_phrase_cj.brk
+brkitr/line_normal.brk
+brkitr/line_normal_cj.brk
+brkitr/line_normal_phrase_cj.brk
+brkitr/line_phrase_cj.brk
+brkitr/res_index.res
+brkitr/root.res
+brkitr/sent.brk
+brkitr/thaidict.dict
+brkitr/title.brk
+brkitr/word.brk
+cnvalias.icu
+curr/supplementalData.res
+icustd.res
+icuver.res
+nfkc.nrm
+uemoji.icu
+ulayout.icu
+zone/pool.res
+zone/root.res
+zone/tzdbNames.res

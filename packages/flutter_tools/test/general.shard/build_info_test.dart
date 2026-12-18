@@ -100,6 +100,7 @@ void main() {
     expect(CpuArch.armv7.dartName, 'armv7');
     expect(CpuArch.arm64.dartName, 'arm64');
     expect(CpuArch.x64.dartName, 'x64');
+    expect(CpuArch.loong64.dartName, 'loong64');
   });
 
   testWithoutContext('darwinArchName returns Apple names', () {
@@ -125,6 +126,7 @@ void main() {
       .darwin: .macos,
       .linux_x64: .linux,
       .linux_arm64: .linux,
+      .linux_loong64: .linux,
       .linux_riscv64: .linux,
       .windows_x64: .windows,
       .windows_arm64: .windows,
@@ -489,6 +491,7 @@ void main() {
     expect(CpuArch.fromName('x86'), CpuArch.x86);
     expect(CpuArch.fromName('x64'), CpuArch.x64);
     expect(CpuArch.fromName('x86_64'), CpuArch.x64);
+    expect(CpuArch.fromName('loong64'), CpuArch.loong64);
     expect(CpuArch.fromName('riscv64'), CpuArch.riscv64);
     expect(() => CpuArch.fromName('bogus'), throwsException);
 

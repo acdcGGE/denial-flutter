@@ -610,6 +610,7 @@ enum CpuArch {
   arm64,
   x86,
   x64,
+  loong64,
   riscv64;
 
   factory CpuArch.fromName(String name) {
@@ -619,6 +620,7 @@ enum CpuArch {
       'arm64' => .arm64,
       'x86' => .x86,
       'x64' || 'x86_64' => .x64,
+      'loong64' => .loong64,
       'riscv64' => .riscv64,
       _ => throw Exception('Unsupported CPU arch name "$name"'),
     };
@@ -629,6 +631,7 @@ enum CpuArch {
     return switch (hostPlatform) {
       .darwin_x64 || .linux_x64 || .windows_x64 => .x64,
       .darwin_arm64 || .linux_arm64 || .windows_arm64 => .arm64,
+      .linux_loong64 => .loong64,
       .linux_riscv64 => .riscv64,
     };
   }
@@ -645,6 +648,7 @@ enum CpuArch {
       arm64 => 'arm64',
       x86 => 'x86',
       x64 => 'x64',
+      loong64 => 'loong64',
       riscv64 => 'riscv64',
       unknown => throw UnsupportedError('Unexpected CPU arch $this'),
     };
@@ -660,7 +664,7 @@ enum CpuArch {
     armv7 => 'armv7',
     arm64 => 'arm64',
     x64 => 'x86_64',
-    x86 || riscv64 || unknown => throw UnsupportedError('Unexpected Darwin CPU arch $this'),
+    x86 || loong64 || riscv64 || unknown => throw UnsupportedError('Unexpected Darwin CPU arch $this'),
   };
 
   /// The name of the Android ABI (as used in `jniLibs` directories) for this
@@ -669,7 +673,7 @@ enum CpuArch {
     armv7 => 'armeabi-v7a',
     arm64 => 'arm64-v8a',
     x64 => 'x86_64',
-    x86 || riscv64 || unknown => throw UnsupportedError('Unexpected Android CPU arch $this'),
+    x86 || loong64 || riscv64 || unknown => throw UnsupportedError('Unexpected Android CPU arch $this'),
   };
 
   /// The `TargetPlatform` name of the Android platform for this architecture.
@@ -677,7 +681,7 @@ enum CpuArch {
     armv7 => 'android-arm',
     arm64 => 'android-arm64',
     x64 => 'android-x64',
-    x86 || riscv64 || unknown => throw UnsupportedError('Unexpected Android CPU arch $this'),
+    x86 || loong64 || riscv64 || unknown => throw UnsupportedError('Unexpected Android CPU arch $this'),
   };
 }
 
@@ -881,6 +885,7 @@ CpuArch getCpuArchForName(String name) {
     'arm64e' || // iPhone XS/XS Max/XR and higher. arm64 runs on arm64e devices.
     'android-arm64' => .arm64,
     'x86_64' || 'android-x64' => .x64,
+    'loong64' => .loong64,
     _ => throw Exception('Unsupported CPU arch name "$name"'),
   };
 }

@@ -57,6 +57,7 @@ class BuildBundleCommand extends BuildSubCommand {
           'darwin',
           'linux-x64',
           'linux-arm64',
+          'linux-loong64',
           'linux-riscv64',
           'windows-x64',
           'windows-arm64',

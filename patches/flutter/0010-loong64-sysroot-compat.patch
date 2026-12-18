@@ -1,0 +1,202 @@
+diff --git a/engine/src/flutter/display_list/benchmarking/dl_benchmarks.cc b/engine/src/flutter/display_list/benchmarking/dl_benchmarks.cc
+index 8da563e..0f28139 100644
+--- a/engine/src/flutter/display_list/benchmarking/dl_benchmarks.cc
++++ b/engine/src/flutter/display_list/benchmarking/dl_benchmarks.cc
+@@ -728,8 +728,8 @@ std::vector<DlPoint> GetPolygonPoints(size_t n, DlPoint center, DlScalar r) {
+   float full_circle = 2.0f * M_PI;
+   for (size_t i = 0; i < n; i++) {
+     angle = (full_circle / static_cast<float>(n)) * static_cast<float>(i);
+-    x = center.x + r * std::cosf(angle);
+-    y = center.y + r * std::sinf(angle);
++    x = center.x + r * cosf(angle);
++    y = center.y + r * sinf(angle);
+     points.emplace_back(x, y);
+   }
+   return points;
+diff --git a/engine/src/flutter/fml/icu_util.cc b/engine/src/flutter/fml/icu_util.cc
+index 12e7392..cf8b9cb 100644
+--- a/engine/src/flutter/fml/icu_util.cc
++++ b/engine/src/flutter/fml/icu_util.cc
+@@ -12,7 +12,7 @@
+ #include "flutter/fml/mapping.h"
+ #include "flutter/fml/native_library.h"
+ #include "flutter/fml/paths.h"
+-#include "third_party/icu/source/common/unicode/udata.h"
++#include <unicode/udata.h>
+ 
+ namespace fml {
+ namespace icu {
+diff --git a/engine/src/flutter/impeller/display_list/aiks_dl_blend_unittests.cc b/engine/src/flutter/impeller/display_list/aiks_dl_blend_unittests.cc
+index f3e501c..7d671d9 100644
+--- a/engine/src/flutter/impeller/display_list/aiks_dl_blend_unittests.cc
++++ b/engine/src/flutter/impeller/display_list/aiks_dl_blend_unittests.cc
+@@ -810,7 +810,7 @@ TEST_P(AiksTest, ColorWheel) {
+     const int max_dist = 900;
+     for (int i = 0; i <= 900; i++) {
+       Radians r(kPhi / k2Pi * i);
+-      Scalar distance = r.radians / std::powf(4.12, 0.0026 * r.radians);
++      Scalar distance = r.radians / powf(4.12, 0.0026 * r.radians);
+       Scalar normalized_distance = static_cast<Scalar>(i) / max_dist;
+ 
+       auto color = color_wheel_sampler(r).WithAlpha(1.0f - normalized_distance);
+diff --git a/engine/src/flutter/impeller/entity/contents/conical_gradient_contents.cc b/engine/src/flutter/impeller/entity/contents/conical_gradient_contents.cc
+index d4f3638..53ddedb 100644
+--- a/engine/src/flutter/impeller/entity/contents/conical_gradient_contents.cc
++++ b/engine/src/flutter/impeller/entity/contents/conical_gradient_contents.cc
+@@ -24,7 +24,7 @@ ConicalKind GetConicalKind(Point center,
+       center.GetDistance(focus.value()) < kEhCloseEnough) {
+     kind = ConicalKind::kRadial;
+   }
+-  if (focus.has_value() && std::fabsf(radius - focus_radius) < kEhCloseEnough) {
++  if (focus.has_value() && fabsf(radius - focus_radius) < kEhCloseEnough) {
+     if (kind == ConicalKind::kRadial) {
+       kind = ConicalKind::kStripAndRadial;
+     } else {
+diff --git a/engine/src/flutter/impeller/entity/geometry/stroke_path_geometry.cc b/engine/src/flutter/impeller/entity/geometry/stroke_path_geometry.cc
+index ae00da7..dba6b72 100644
+--- a/engine/src/flutter/impeller/entity/geometry/stroke_path_geometry.cc
++++ b/engine/src/flutter/impeller/entity/geometry/stroke_path_geometry.cc
+@@ -232,7 +232,7 @@ class StrokePathSegmentReceiver : public PathAndArcSegmentReceiver {
+       // the scale basis by half the stroke width, but make sure the width
+       // is at least 1.0 so that we don't reduce the natural transform scale.
+       Scalar stroke_scale = scale_ * std::max(1.0f, half_stroke_width_);
+-      Scalar count = std::ceilf(curve.SubdivisionCount(stroke_scale));
++      Scalar count = ceilf(curve.SubdivisionCount(stroke_scale));
+ 
+       Point prev = curve.p1;
+       SeparatedVector2 prev_perpendicular = start_perpendicular;
+diff --git a/engine/src/flutter/impeller/geometry/arc.cc b/engine/src/flutter/impeller/geometry/arc.cc
+index fc52cc6..6c957be 100644
+--- a/engine/src/flutter/impeller/geometry/arc.cc
++++ b/engine/src/flutter/impeller/geometry/arc.cc
+@@ -19,7 +19,7 @@ Arc::Arc(const Rect& bounds, Degrees start, Degrees sweep, bool include_center)
+       // stroke the entire perimeter, but the two segments that connect to
+       // the center are at the proper angles.
+       // Normalize to less than 720.
+-      sweep.degrees = 360.0f + std::fmodf(sweep.degrees, 360.0f);
++      sweep.degrees = 360.0f + fmodf(sweep.degrees, 360.0f);
+     }
+   } else {
+     // Don't bother sweeping any distance if anything is non-finite.
+diff --git a/engine/src/flutter/impeller/geometry/geometry_asserts.h b/engine/src/flutter/impeller/geometry/geometry_asserts.h
+index f5ad45b..03eecbd 100644
+--- a/engine/src/flutter/impeller/geometry/geometry_asserts.h
++++ b/engine/src/flutter/impeller/geometry/geometry_asserts.h
+@@ -39,7 +39,7 @@ inline bool NumberNear(double a, double b) {
+   static constexpr float kMinimumULPStep = (1.0f / (1 << 24));
+ 
+   auto adjust_step = [](float v) {
+-    return (std::abs(v) < kMinimumULPStep) ? std::copysignf(kMinimumULPStep, v)
++    return (std::abs(v) < kMinimumULPStep) ? copysignf(kMinimumULPStep, v)
+                                            : v;
+   };
+ 
+diff --git a/engine/src/flutter/impeller/geometry/point.h b/engine/src/flutter/impeller/geometry/point.h
+index fb10f27..5643b6b 100644
+--- a/engine/src/flutter/impeller/geometry/point.h
++++ b/engine/src/flutter/impeller/geometry/point.h
+@@ -313,8 +313,8 @@ struct TPoint {
+   }
+ 
+   constexpr TPoint Rotate(const Radians& angle) const {
+-    const auto cos_a = std::cosf(angle.radians);
+-    const auto sin_a = std::sinf(angle.radians);
++    const auto cos_a = cosf(angle.radians);
++    const auto sin_a = sinf(angle.radians);
+     return {x * cos_a - y * sin_a, x * sin_a + y * cos_a};
+   }
+ 
+diff --git a/engine/src/flutter/impeller/tessellator/path_tessellator.cc b/engine/src/flutter/impeller/tessellator/path_tessellator.cc
+index c67fc94..0881ca6 100644
+--- a/engine/src/flutter/impeller/tessellator/path_tessellator.cc
++++ b/engine/src/flutter/impeller/tessellator/path_tessellator.cc
+@@ -196,19 +196,19 @@ class StorageCounter : public SegmentReceiver {
+ 
+   void RecordQuad(Point p1, Point cp, Point p2) override {
+     size_t count =  //
+-        std::ceilf(ComputeQuadradicSubdivisions(scale_, p1, cp, p2));
++        ceilf(ComputeQuadradicSubdivisions(scale_, p1, cp, p2));
+     point_count_ += std::max<size_t>(count, 1);
+   }
+ 
+   void RecordConic(Point p1, Point cp, Point p2, Scalar weight) override {
+     size_t count =  //
+-        std::ceilf(ComputeConicSubdivisions(scale_, p1, cp, p2, weight));
++        ceilf(ComputeConicSubdivisions(scale_, p1, cp, p2, weight));
+     point_count_ += std::max<size_t>(count, 1);
+   }
+ 
+   void RecordCubic(Point p1, Point cp1, Point cp2, Point p2) override {
+     size_t count =  //
+-        std::ceilf(ComputeCubicSubdivisions(scale_, p1, cp1, cp2, p2));
++        ceilf(ComputeCubicSubdivisions(scale_, p1, cp1, cp2, p2));
+     point_count_ += std::max<size_t>(count, 1);
+   }
+ 
+@@ -241,7 +241,7 @@ class PathFillWriter : public SegmentReceiver {
+ 
+   void RecordQuad(Point p1, Point cp, Point p2) override {
+     Quad quad{p1, cp, p2};
+-    Scalar count = std::ceilf(ComputeQuadradicSubdivisions(scale_, p1, cp, p2));
++    Scalar count = ceilf(ComputeQuadradicSubdivisions(scale_, p1, cp, p2));
+     for (size_t i = 1; i < count; i++) {
+       writer_.Write(quad.Solve(i / count));
+     }
+@@ -251,7 +251,7 @@ class PathFillWriter : public SegmentReceiver {
+   void RecordConic(Point p1, Point cp, Point p2, Scalar weight) override {
+     Conic conic{p1, cp, p2, weight};
+     Scalar count =
+-        std::ceilf(ComputeConicSubdivisions(scale_, p1, cp, p2, weight));
++        ceilf(ComputeConicSubdivisions(scale_, p1, cp, p2, weight));
+     for (size_t i = 1; i < count; i++) {
+       writer_.Write(conic.Solve(i / count));
+     }
+@@ -261,7 +261,7 @@ class PathFillWriter : public SegmentReceiver {
+   void RecordCubic(Point p1, Point cp1, Point cp2, Point p2) override {
+     Cubic cubic{p1, cp1, cp2, p2};
+     Scalar count =
+-        std::ceilf(ComputeCubicSubdivisions(scale_, p1, cp1, cp2, p2));
++        ceilf(ComputeCubicSubdivisions(scale_, p1, cp1, cp2, p2));
+     for (size_t i = 1; i < count; i++) {
+       writer_.Write(cubic.Solve(i / count));
+     }
+diff --git a/engine/src/flutter/lib/ui/text/paragraph_builder.cc b/engine/src/flutter/lib/ui/text/paragraph_builder.cc
+index ce80067..1ccad61 100644
+--- a/engine/src/flutter/lib/ui/text/paragraph_builder.cc
++++ b/engine/src/flutter/lib/ui/text/paragraph_builder.cc
+@@ -19,7 +19,7 @@
+ #include "flutter/txt/src/txt/text_baseline.h"
+ #include "flutter/txt/src/txt/text_decoration.h"
+ #include "flutter/txt/src/txt/text_style.h"
+-#include "third_party/icu/source/common/unicode/ustring.h"
++#include <unicode/ustring.h>
+ #include "third_party/skia/include/core/SkColor.h"
+ #include "third_party/tonic/converter/dart_converter.h"
+ #include "third_party/tonic/dart_args.h"
+diff --git a/engine/src/flutter/shell/platform/linux/fl_accessible_text_field.cc b/engine/src/flutter/shell/platform/linux/fl_accessible_text_field.cc
+index 6e62179..d0ac365 100644
+--- a/engine/src/flutter/shell/platform/linux/fl_accessible_text_field.cc
++++ b/engine/src/flutter/shell/platform/linux/fl_accessible_text_field.cc
+@@ -9,6 +9,9 @@
+ // Sysroot pango 1.58+ already provides these G_DEFINE_AUTOPTR_CLEANUP_FUNC.
+ // Commented out to avoid redefinition errors with modern glib/pango headers.
+ // G_DEFINE_AUTOPTR_CLEANUP_FUNC(PangoContext, g_object_unref)
++#if !PANGO_VERSION_CHECK(1, 58, 0)
++G_DEFINE_AUTOPTR_CLEANUP_FUNC(PangoContext, g_object_unref)
++#endif
+ // PangoLayout g_autoptr macro weren't added until 1.49.4. Add them manually.
+ // https://gitlab.gnome.org/GNOME/pango/-/commit/0b84e14
+ // #if !PANGO_VERSION_CHECK(1, 49, 4)
+diff --git a/engine/src/flutter/txt/src/txt/paragraph_builder.cc b/engine/src/flutter/txt/src/txt/paragraph_builder.cc
+index e2d5b6a..5261703 100644
+--- a/engine/src/flutter/txt/src/txt/paragraph_builder.cc
++++ b/engine/src/flutter/txt/src/txt/paragraph_builder.cc
+@@ -6,7 +6,7 @@
+ 
+ #include "flutter/txt/src/skia/paragraph_builder_skia.h"
+ #include "paragraph_style.h"
+-#include "third_party/icu/source/common/unicode/unistr.h"
++#include <unicode/unistr.h>
+ 
+ namespace txt {
+ 

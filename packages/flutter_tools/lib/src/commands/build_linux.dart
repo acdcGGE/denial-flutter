@@ -119,7 +119,7 @@ class BuildLinuxCommand extends BuildSubCommand {
       );
     }
     // Building for loong64 (on a non-loong64 host) is experimental
-    if (_operatingSystemUtils.hostPlatform != HostPlatform.linux_loong64 &&
+    if (os.hostPlatform != HostPlatform.linux_loong64 &&
         targetPlatform == TargetPlatform.linux_loong64 &&
         !featureFlags.isLoong64SupportEnabled) {
       throwToolExit(
