@@ -10,7 +10,9 @@ config("harfbuzz_link") {
 }
 
 config("harfbuzz_subset_link") {
-  libs = [ "harfbuzz-subset" ]
+  # font-subset 直接引用 hb_face/hb_set/hb_blob 等 libharfbuzz 符号；
+  # -z defs 下必须显式链接 harfbuzz，不能依赖 harfbuzz-subset 的传递依赖。
+  libs = [ "harfbuzz", "harfbuzz-subset" ]
 }
 
 source_set("harfbuzz") {
