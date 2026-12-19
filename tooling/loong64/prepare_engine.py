@@ -20,6 +20,17 @@ from pathlib import Path
 ANGLE_COMMIT = "a8d74ca3e5e9e4ffa241330ceedcbe302443e472"
 ANGLE_REPO = "https://github.com/google/angle.git"
 
+# vulkan-deps tracks these as git submodules, but gclient does not initialize
+# submodules. Fetch the exact gitlink commits from GitHub so the directories
+# referenced by Flutter's GN files exist.
+VULKAN_SUBMODULES = {
+    "glslang/src": "https://github.com/KhronosGroup/glslang.git",
+    "spirv-cross/src": "https://github.com/KhronosGroup/SPIRV-Cross.git",
+    "spirv-headers/src": "https://github.com/KhronosGroup/SPIRV-Headers.git",
+    "spirv-tools/src": "https://github.com/KhronosGroup/SPIRV-Tools.git",
+    "vulkan-headers/src": "https://github.com/KhronosGroup/Vulkan-Headers.git",
+}
+
 
 def run(cmd: list[str], cwd: Path | None = None) -> None:
     print("+", " ".join(cmd))
@@ -98,6 +109,32 @@ def apply_overlay(repo: Path) -> None:
         (host_sysroot / name).symlink_to(target)
 
 
+def ensure_vulkan_deps(repo: Path) -> None:
+    vulkan_deps = repo / "engine" / "src" / "flutter" / "third_party" / "vulkan-deps"
+    if not vulkan_deps.is_dir():
+        raise RuntimeError(f"missing vulkan-deps checkout: {vulkan_deps}")
+    for rel, url in VULKAN_SUBMODULES.items():
+        target = vulkan_deps / rel
+        if target.is_dir() and any(target.iterdir()):
+            print(f"skip vulkan-deps/{rel}: already populated")
+            continue
+        commit = subprocess.check_output(
+            ["git", "-C", str(vulkan_deps), "rev-parse", f"HEAD:{rel}"],
+            text=True,
+        ).strip()
+        print(f"fetch vulkan-deps/{rel} @ {commit}")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            run(["git", "init", "-q"], cwd=tmp_path)
+            run(["git", "remote", "add", "origin", url], cwd=tmp_path)
+            run(["git", "fetch", "--depth", "1", "origin", commit], cwd=tmp_path)
+            run(["git", "checkout", "-q", "FETCH_HEAD"], cwd=tmp_path)
+            if target.exists():
+                shutil.rmtree(target)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(tmp_path, target)
+
+
 def fetch_angle(repo: Path) -> None:
     flutter = repo / "engine" / "src" / "flutter"
     dest = flutter / "third_party" / "angle" / "include"
@@ -151,6 +188,7 @@ def main() -> None:
         / "flow_graph_compiler_loong64.cc",
     )
     apply_overlay(repo)
+    ensure_vulkan_deps(repo)
     if args.fetch_angle:
         fetch_angle(repo)
     print("LoongArch64 engine sources prepared.")
